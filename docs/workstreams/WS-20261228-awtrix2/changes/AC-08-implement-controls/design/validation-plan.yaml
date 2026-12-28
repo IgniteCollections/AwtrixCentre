@@ -1,0 +1,4 @@
+journey: AC-UI-07
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [编辑股票, 选中键动作, 试听, 上传, 保存, 重载, 模拟切换, 验证离线禁用]

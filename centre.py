@@ -21,7 +21,10 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import registry, stocks, ticker, weather
+from marketplace import controls, registry, sounds, stocks, ticker, weather
+
+NAV = threading.Lock()
+HOLD_UNTIL = 0
 
 QUOTES = {}
 
@@ -192,6 +195,12 @@ def validate(card, cfg=None):
     registry.require(plugin, '请先从市场安装该插件')
     if not re.fullmatch('[a-z0-9-]{1,40}',card['id']) or not 1 <= len(card['name'].strip()) <= 40:
         raise ValueError('请检查名称')
+    track = card.get('sound',0)
+    registry.require(type(track) is int and (track==0 or track in sounds.files(DATA)), '请重新选择音效')
+    registry.require(card.get('soundWhen','manual') in ('manual','always'), '请选择音效触发方式')
+    actions = ('repeat','next') if card['plugin']=='stocks' else ('repeat',)
+    registry.require(card.get('middle','repeat') in actions, '不支持该按键动作')
+    registry.require(type(card.get('enabled')) is bool,'配置格式错误')
     if card['plugin']=='stocks':
         options = stocks.palette(card)
         if options['palette']=='custom':
@@ -266,14 +275,19 @@ def render(cfg, card, cache):
 def show_bitmap(cfg, result):
     # Host 2045 dispatches the legacy /draw handler with the wrong arity.
     # The notification path accepts a serialized drawing and schedules its exit.
-    raw=host(cfg,'notify',ticker.notification(result))
+    body=ticker.notification(result)
+    if result.get('soundfile'):
+        body['soundfile']=result['soundfile']
+    raw=host(cfg,'notify',body)
     if b'error' in raw.lower() or b'false' in raw.lower():
         raise ValueError('Host 拒绝点阵卡片')
 
 
 def notify(cfg,result):
-    raw=host(cfg,'notify',dict(data=result['text'],color=list(bytes.fromhex(result['color'][1:])),
-                             force=False,repeat=1))
+    body=dict(data=result['text'],color=list(bytes.fromhex(result['color'][1:])),force=False,repeat=1)
+    if result.get('soundfile'):
+        body['soundfile']=result['soundfile']
+    raw=host(cfg,'notify',body)
     if b'error' in raw.lower() or raw.strip().lower()==b'false':
         raise ValueError('Host 拒绝消息')
 
@@ -282,23 +296,30 @@ def fresh(result,now):
     return bool(result.get('text')) and result['until']>now
 
 
-def send(cfg,card,result):
-    if not fresh(result,time.time()):
-        raise ValueError('等待有效数据')
+def require_display(cfg):
     if not connected(cfg):
         raise ValueError('屏幕未连接')
     power=basic(cfg,'powerState')
     if str(power.get('powerState')).lower()!='true':
         raise ValueError('屏幕电源已关闭')
+
+
+def send(cfg,card,result,manual=False):
+    if not fresh(result,time.time()):
+        raise ValueError('等待有效数据')
+    require_display(cfg)
     with LOCK:
         if cfg is not CONFIG:
-            return
+            raise ValueError('设置已更新，请重试')
+        outgoing=result
+        if card.get('sound') and (manual or card.get('soundWhen')=='always'):
+            outgoing=dict(result,soundfile=card['sound'])
         if card['plugin'] in ('stocks','weather'):
-            show_bitmap(cfg,result)
+            show_bitmap(cfg,outgoing)
             if card['plugin']=='stocks':
                 RESULTS[card['id']]=result
         else:
-            notify(cfg,result)
+            notify(cfg,outgoing)
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
 
 
@@ -345,6 +366,53 @@ def refresh_stocks():
             if key in watchlist(CONFIG):
                 QUOTES[key] = dict(item,updated=int(now),until=min(now+plugin['maxAgeSeconds'],item.get('asOf',now)+7*86400),
                                    next=now+plugin['refreshSeconds'])
+
+
+def activate(cfg,card,replay=False):
+    global HOLD_UNTIL
+    with NAV:
+        result=RESULTS.get(card['id'],{})
+        if card['plugin']=='stocks':
+            previous=QUOTES.get(result.get('symbol'),{})
+            if replay and card.get('middle','repeat')=='repeat' and fresh(previous,time.time()):
+                result=dict(previous,**stocks.palette(card))
+            else:
+                result=stock_result(cfg,card)
+            if not fresh(result,time.time()):
+                raise ValueError(result['error'])
+        elif not fresh(result,time.time()):
+            result=render(cfg,card,{})
+        send(cfg,card,result,manual=True)
+        HOLD_UNTIL=time.monotonic()+10
+
+
+def navigate(cfg,key):
+    card=controls.target(cfg['cards'],STATUS.get('last'),key)
+    if not card:
+        raise ValueError('没有可用的轮播项目')
+    activate(cfg,card,replay=key=='middle')
+    STATUS.update(lastKey=key,keyTime=int(time.time()))
+
+
+def listen_buttons():
+    while True:
+        cfg=CONFIG
+        if not cfg.get('buttons') or not cfg.get('host'):
+            STATUS['buttons']='off'
+            time.sleep(1)
+            continue
+        def press(key):
+            try:
+                navigate(cfg,key)
+            except Exception as exc:
+                STATUS['error']=str(exc) if type(exc) is ValueError else '按键操作未完成'
+        try:
+            STATUS['buttons']='connecting'
+            controls.listen(urlsplit(cfg['host']).hostname,cfg.get('buttonPort',7001),
+                            lambda: cfg is CONFIG,lambda: STATUS.update(buttons='listening'),press)
+        except (OSError,ValueError):
+            STATUS['buttons']='retry'
+            time.sleep(8)
 
 
 def cycle():
@@ -395,7 +463,9 @@ def cycle():
             result=stock_result(cfg,card) if card['plugin']=='stocks' else RESULTS.get(card['id'],{})
             if fresh(result,time.time()):
                 try:
-                    send(cfg,card,result)
+                    with NAV:
+                        if time.monotonic()>=HOLD_UNTIL:
+                            send(cfg,card,result)
                 except Exception as exc:
                     STATUS['error']=str(exc) if type(exc) is ValueError else 'Host 未确认 · '+type(exc).__name__
                 break
@@ -451,7 +521,8 @@ def api(action,data):
                         results[key]=stock_result(cfg,card)
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
-            return dict(quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
+            return dict(buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
+                        sounds=sounds.catalog(DATA),quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
     if action=='connect':
         new=dict(cfg,host=origin(data['host']),ha=origin(data['ha']),interval=int(data['interval']))
@@ -483,16 +554,30 @@ def api(action,data):
         save(cfg,dict(cfg,cards=cards))
     elif action=='show':
         card=next(c for c in cfg['cards'] if c['id']==data['id'])
-        if card['plugin']=='stocks':
-            result=stock_result(cfg,card)
-            if not fresh(result,time.time()):
-                raise ValueError(result['error'])
-            send(cfg,card,result)
-            return {'ok':True}
-        result=RESULTS.get(card['id'],{})
-        if not fresh(result,time.time()):
-            result=render(cfg,card,{})
-        send(cfg,card,result)
+        activate(cfg,card)
+    elif action=='key':
+        navigate(cfg,data['key'])
+    elif action=='buttons':
+        port=data.get('port',7001)
+        registry.require(type(port) is int and 1<=port<=65535 and type(data['enabled']) is bool,'按键端口无效')
+        save(cfg,dict(cfg,buttons=data['enabled'],buttonPort=port))
+    elif action=='upload':
+        with LOCK:
+            return {'id':sounds.upload(DATA,data.get('mp3'))}
+    elif action in ('removeSound','playSound'):
+        track=data['id']
+        with LOCK:
+            available=sounds.files(DATA)
+            registry.require(type(track) is int and track in available,'音效不存在')
+            if action=='removeSound':
+                registry.require(track not in sounds.BUILTIN,'内置音效不可移除')
+                registry.require(not any(c.get('sound')==track for c in CONFIG['cards']),'请先解除卡片对该音效的使用')
+                available[track].unlink()
+            else:
+                require_display(cfg)
+                raw=host(cfg,'basics',{'soundfile':track})
+                if b'error' in raw.lower() or b'false' in raw.lower():
+                    raise ValueError('设备拒绝音效')
     else:
         raise ValueError('未知请求')
     return {'ok':True}
@@ -517,6 +602,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
         files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
+        if self.path=='/sounds.zip':
+            with LOCK:
+                return self.respond(200,sounds.archive(DATA),'application/zip')
+        if re.fullmatch(r'/sounds/0[0-9]{3}[.]mp3',self.path):
+            with LOCK:
+                path=sounds.files(DATA).get(int(self.path[8:12]))
+                if path:
+                    return self.respond(200,path.read_bytes(),'audio/mpeg')
         if self.path not in files:
             return self.respond(404,{})
         file,mime=files[self.path]
@@ -530,7 +623,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403,{})
         try:
             n=int(h['Content-Length'])
-            if not 0<n<=65536:
+            if not 0<n<=(350000 if self.path=='/api/upload' else 65536):
                 raise ValueError('请求大小超限')
             result=api(self.path[5:],json.loads(self.rfile.read(n)))
         except Exception as exc:
@@ -547,6 +640,7 @@ if __name__=='__main__':
     CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
         host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
+    threading.Thread(target=listen_buttons,daemon=True).start()
     threading.Thread(target=refresh_stocks,daemon=True).start()
     threading.Thread(target=cycle,daemon=True).start()
     server.serve_forever()
