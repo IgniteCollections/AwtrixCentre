@@ -91,3 +91,7 @@ services:
 ha-entity 的本地实例接受 icon（auto、none 或图标库中的标识）、color（#RRGGBB）、middle（repeat、refresh 或受限的 toggle、turn_on、turn_off）、sound、soundWhen（含 event）、push（off、change、equals、above、below、event）、trigger 与 cooldown（10 至 86400 秒）。公共清单不携带用户的实体、声音或写权限。
 
 使用 HA 的 /api/stream 按事件类型过滤，再按本地实体和属性路径匹配。每张卡最多保留一条待发送事件，超过 60 秒丢弃，配置替换时清空。只在显式中键操作时请求 [HA 服务](https://developers.home-assistant.io/docs/api/rest/)，请求目标由已校验的实体域和动作组成。不会执行事件附带的服务名，也不传入任意附加参数。
+
+## BTC 美元报价
+
+内置 btc-usd 沿用原有报价源和小数位设置。左八列为固定的橙色比特币标记及间距，右侧价格以白色数字横滚，五位整数可完整停留。单位为美元。模板和别名用于后台列表，点阵展示格式化后的数值。长报价保留所有配置的小数位，不用 K 或 M 缩写。

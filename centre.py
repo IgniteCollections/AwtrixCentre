@@ -263,9 +263,11 @@ def render(cfg, card, cache):
         else:
             value=select(state,card.get('path',''))
     value=format_value(value,card.get('decimals',style.get('decimals')))
+    extra = {}
+    if card['plugin']=='btc-usd':
+        extra.update(amount=value,frames=list(ticker.bitcoin_frames(value)))
     value=card.get('aliases',{}).get(value,value)
     text=card.get('template',style['template']).replace('{value}',value)
-    extra = {}
     if card['plugin']=='weather':
         condition=select(state,'').lower()
         extra['frames']=[weather.frame(condition,value)]

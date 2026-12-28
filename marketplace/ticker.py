@@ -84,6 +84,34 @@ def change_ink(item):
     return RED if red_up == (sign == '+') else GREEN
 
 
+def bitcoin_frames(value):
+    """Orange, stationary seven-column Bitcoin mark and a 24-column USD strip."""
+    if len(value)>18 or not value.replace('.', '', 1).isdigit() or not value.isascii():
+        raise ValueError('比特币价格格式无效')
+    orange = rgb565('#F7931A')
+    mark = (0x14,0x7e,0x21,0x3e,0x21,0x21,0x7e,0x14)
+    base = [0]*(W*H)
+    for y,row in enumerate(mark):
+        for x in range(7):
+            if row & (64>>x):
+                base[y*W+x] = orange
+
+    start = 8
+    width = W-start
+    columns = strip(value, WHITE)
+    # Bring in the leading digit from the right. Five whole digits fit exactly.
+    first = min(0,(len(columns)-width)//2)
+    last = max(first,len(columns)-width)
+    for offset in range(4-width,last+1):
+        buf = base.copy()
+        for x in range(width):
+            i = offset+x
+            if 0<=i<len(columns):
+                buf[start+x::W] = columns[i]
+        hold = 2400 if first==last else 1200
+        yield buf, (hold if offset in (first,last) else 110)
+
+
 def frames(item):
     left, start = symbol_pixels(item['symbol'])
     width = W - start

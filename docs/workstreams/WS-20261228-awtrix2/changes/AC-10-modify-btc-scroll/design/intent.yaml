@@ -1,0 +1,7 @@
+goal: 保持比特币标记可见，读清美元价格
+viewport: [32,8]
+reference: ../../AC-05-fix-stock-scroll/design/implementation-spec.md
+reuse: [股票数字, 天气位图通知, 轮播预览]
+priority: [固定标记, 数字间距, 小数点, 完整价格]
+adaptations: 涨跌幅区域不适用于 BTC 单一报价
+constraints: 不改已有数据源，不改变其他卡片

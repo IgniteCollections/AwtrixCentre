@@ -37,7 +37,7 @@ function previewRGB(v){
 }
 let bitmapTimer
 function bitmapPreview(result){
-  const key=JSON.stringify([result.text,result.color,result.icon,result.palette,result.upColor,result.downColor])
+  const key=JSON.stringify([result.text,result.color,result.icon,result.amount,result.palette,result.upColor,result.downColor])
   if(lastText===key)return
   clearTimeout(bitmapTimer)
   lastText=key
@@ -214,7 +214,8 @@ function choices(){
   ruleUI();actionUI()
   $('stockFields').hidden=type!=='stocks'
   $('symbols').required=type==='stocks'
-  $('textNote').hidden=type==='stocks'
+  $('btcNote').hidden=type!=='btc-usd'
+  $('textNote').hidden=type==='stocks'||type==='btc-usd'
   drawQuotes()
   $('entity').required=isHA(type)
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
