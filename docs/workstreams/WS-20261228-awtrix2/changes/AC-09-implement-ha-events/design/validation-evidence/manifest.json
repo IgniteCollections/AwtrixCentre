@@ -1,0 +1,10 @@
+{
+  "journey":"AC-UI-08",
+  "ticket":"PER-766",
+  "stream":"20261228-151330",
+  "tests":"20261228-151638",
+  "browserRun":"20261228-151658",
+  "screenshots":["settings.png","mobile.png","temperature.png"],
+  "eventToHost":"20261228-151732",
+  "controls":"isolated service double only"
+}

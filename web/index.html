@@ -73,6 +73,18 @@
 <small>保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
 <label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
+<div id="haFields" hidden>
+<div class="haHead"><b>实体图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
+<div id="iconGrid" role="group" aria-label="实体图标"></div>
+<label>事件推送<select id="push">
+<option value="off">关闭 · 仅轮播</option><option value="change">所选值变化</option>
+<option value="equals">变为指定值</option><option value="below">降至阈值以下</option>
+<option value="above">升至阈值以上</option><option value="event">自定义 HA 事件</option>
+</select></label>
+<div class="haHead" id="ruleFields"><label id="triggerRow"><span id="triggerTitle">触发值</span><input id="trigger" maxlength="128"></label>
+<label>冷却时间（秒）<input id="cooldown" type="number" min="10" max="86400" value="60"></label></div>
+<small id="ruleHelp"></small>
+</div>
 <div id="custom">
 <label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
 <label>文字模板<input id="template" value="{value}" maxlength="64"></label>
@@ -82,10 +94,11 @@
 <small id="textNote">屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
 <details id="effects">
 <summary>按键与提示音</summary>
-<label>短按中键<select id="middle"><option value="repeat">重播当前卡片</option><option value="next">下一只股票</option></select></label>
+<label>短按中键<select id="middle"><option value="repeat">重播当前卡片</option><option value="next">下一只股票</option><option value="refresh">立即刷新实体</option><option value="toggle">切换开关</option><option value="turn_on">打开</option><option value="turn_off">关闭</option></select></label>
+<small id="actionHelp" hidden>短按会实际控制所选实体。只在可信局域网内为安全的设备开启，控制器按键消息没有身份验证。</small>
 <label>提示音<select id="sound"></select></label>
 <div id="trackTools" hidden>
-<label>播放时机<select id="soundWhen"><option value="manual">仅按键或立即显示</option><option value="always">每次显示（含自动轮播）</option></select></label>
+<label>播放时机<select id="soundWhen"><option value="manual">仅按键或立即显示</option><option value="event">仅事件推送</option><option value="always">每次显示（含自动轮播）</option></select></label>
 <div class="soundActions"><button type="button" id="hear">本机试听</button><button type="button" id="playTrack">设备试听</button><button type="button" id="removeTrack">移除</button></div>
 </div>
 <div class="soundActions">
