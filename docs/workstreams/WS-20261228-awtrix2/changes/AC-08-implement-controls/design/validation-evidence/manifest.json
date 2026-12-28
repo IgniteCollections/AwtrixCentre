@@ -1,0 +1,10 @@
+{
+  "journey":"AC-UI-07",
+  "ticket":"PER-765",
+  "subscriptionRun":"20261228-150219",
+  "tests":"20261228-150611",
+  "browserRun":"20261228-150626",
+  "screenshots":["keys.png","effects.png"],
+  "physicalButton":"right confirmed",
+  "dfplayer":"unverified"
+}

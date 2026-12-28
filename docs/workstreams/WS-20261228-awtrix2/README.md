@@ -17,3 +17,5 @@
 [AC-06 配色与预览](changes/AC-06-modify-stock-palette/change.md) 增加跨机型预览、按市场配色和报价时间校验。
 
 [AC-07 天气图标](changes/AC-07-modify-weather-icons/change.md) 在固定图标旁显示温度，保留原 HA 数据源。
+
+[AC-08 实体按键与音效](changes/AC-08-implement-controls/change.md) 连接 AWTRIX 2 控制器按键，并为每个轮播实例提供手动音效与本地文件库。

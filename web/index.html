@@ -13,7 +13,18 @@
 <div class="grid">
 <section>
 <article><div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="文字模拟预览"></canvas></div></div>
-<div class="bar"><h2 id="current">尚无插件</h2><button id="show" disabled>立即显示</button></div></article>
+<div class="bar"><h2 id="current">尚无插件</h2><button id="show" disabled>立即显示</button></div>
+<div id="keys">
+<button type="button" data-key="left">‹ 上一项</button>
+<button type="button" data-key="middle">中键 · 重播</button>
+<button type="button" data-key="right">下一项 ›</button>
+</div>
+<details id="physical"><summary>实体按键 <span id="keyStatus"></span></summary>
+<small>监听 AWTRIX 2 的短按。左右切换已启用的插件，中键执行当前插件动作。原 Host 仍会响应，长按中键保留给系统菜单。</small>
+<label>控制器 MQTT 端口<input id="buttonPort" type="number" min="1" max="65535" value="7001"></label>
+<button type="button" id="bind">启用实体按键</button>
+<small id="keyNote" role="status"></small>
+</details></article>
 <div class="bar heading"><h2>轮播列表</h2><button id="add" class="dark">＋ 添加插件</button></div>
 <div id="list"></div>
 <p id="error" role="alert"></p>
@@ -69,6 +80,21 @@
 <label>状态映射（可选）<textarea id="aliases" placeholder="每行一组，例如 on=ON"></textarea></label>
 </div>
 <small id="textNote">屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
+<details id="effects">
+<summary>按键与提示音</summary>
+<label>短按中键<select id="middle"><option value="repeat">重播当前卡片</option><option value="next">下一只股票</option></select></label>
+<label>提示音<select id="sound"></select></label>
+<div id="trackTools" hidden>
+<label>播放时机<select id="soundWhen"><option value="manual">仅按键或立即显示</option><option value="always">每次显示（含自动轮播）</option></select></label>
+<div class="soundActions"><button type="button" id="hear">本机试听</button><button type="button" id="playTrack">设备试听</button><button type="button" id="removeTrack">移除</button></div>
+</div>
+<div class="soundActions">
+<button type="button" id="addTrack">上传 MP3</button><input hidden id="trackFile" type="file" accept=".mp3,audio/mpeg">
+<a href="/sounds.zip" download="AwtrixSounds.zip">下载音效包 ↓</a>
+</div>
+<small>上传至本地，单个文件最多 256 KB。设备试听前请把音效包的 MP3 目录合并到 DFPlayer 存储卡，先核对同名文件。设备按编号播放，不能无线写卡。</small>
+<small id="audioNote" role="status"></small>
+</details>
 <p id="warning" role="alert"></p>
 <button class="dark wide">保存到轮播</button>
 </form>

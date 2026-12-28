@@ -1,0 +1,7 @@
+goal: 让实体与页面按键切换插件，允许用户为插件挑选设备提示音
+viewport: [1487,1058]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [轮播预览, 编辑插件, 连接状态]
+priority: [三键顺序, 本机试听, 设备试听, 存储卡说明]
+adaptations: 移动端按钮折行，音效设置默认收起
+constraints: 不覆盖系统长按，不改变音量，离线预览不发送
