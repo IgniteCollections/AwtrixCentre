@@ -68,3 +68,33 @@ class Stocks(unittest.TestCase):
     def test_unavailable(self):
         with self.assertRaises(ValueError):
             s.fetch('AAPL',lambda url:b'{"chart":{"result":null}}')
+
+
+class FixedTicker(unittest.TestCase):
+    def test_left_side_unchanged_across_flip(self):
+        from marketplace import ticker
+        for symbol,price,change in [('AAPL','345.67','+0.95%'),('BHP.AX','58.66','-10.10%'),
+                                    ('600519.SH','1529.14','0.00%'),('BRK-A','725123.00','+1.25%'),
+                                    ('000001.SZ','12.05','-0.10%')]:
+            quote=dict(symbol=symbol,price=price,change=change)
+            frames=list(ticker.frames(quote))
+            self.assertEqual(len(frames),5)
+            left, split=ticker.symbol_pixels(symbol)
+            for data, delay in frames:
+                self.assertEqual(len(data),256)
+                for y in range(8):
+                    self.assertEqual(data[32*y:32*y+split],left[32*y:32*y+split])
+            self.assertNotEqual(frames[0][0],frames[-1][0])
+            draw=ticker.commands(quote)['draw']
+            self.assertEqual(draw[-1],{'type':'exit'})
+            self.assertEqual([d['type'] for d in draw[:-1]],['bmp','show','wait']*5)
+
+    def test_stock_uses_drawing_notification_once(self):
+        item=dict(symbol='AAPL',price='345.67',change='+0.95%')
+        with patch.object(c,'host',side_effect=[OSError(),b'ok']) as h:
+            with self.assertRaises(OSError):
+                c.show_stock({},item)
+            h.assert_called_once()
+            self.assertEqual(h.call_args.args[1],'notify')
+            self.assertTrue(h.call_args.args[2]['drawing'])
+            self.assertIsInstance(h.call_args.args[2]['data'],str)
