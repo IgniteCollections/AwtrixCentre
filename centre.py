@@ -1,0 +1,381 @@
+"""AwtrixCentre single-display runtime. No external Python packages."""
+import json
+import os
+import re
+import threading
+import time
+import urllib.request as http
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.getenv('AC_DATA', '/data'))
+FILE = DATA / 'settings.json'
+LOCK = threading.RLock()
+WAKE = threading.Event()
+RESULTS = {}
+STATUS = {'online': False, 'last': '', 'error': ''}
+CONFIG = {}
+PLUGINS = {p: json.loads((ROOT / 'marketplace/plugins' / p / 'plugin.json').read_text())
+           for p in ('ha-entity','weather','btc-usd')}
+
+
+class NoRedirect(http.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def request(url, body=None, token=None, limit=512000):
+    headers = {'User-Agent':'AwtrixCentre/0.1'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    if body is not None:
+        headers['Content-Type'] = 'application/json'
+    req = http.Request(url, None if body is None else json.dumps(body).encode(), headers)
+    with http.build_opener(http.ProxyHandler({}), NoRedirect).open(req, timeout=6) as res:
+        raw = res.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError('响应过大')
+    return raw
+
+
+def origin(url):
+    url = url.strip().rstrip('/')
+    parts = urlsplit(url)
+    if (parts.scheme not in ('http','https') or not parts.hostname or parts.username is not None
+            or parts.path or parts.query or parts.fragment or not re.fullmatch(r'[A-Za-z0-9.\[\]:_-]+',parts.netloc)):
+        raise ValueError('请填写完整的 HTTP 或 HTTPS 服务地址，不含路径')
+    _ = parts.port
+    return url
+
+
+def token(cfg):
+    if cfg.get('token'):
+        return cfg['token']
+    if cfg['ha'] == os.getenv('AC_HA_URL') and Path('/run/ha-token').is_file():
+        return Path('/run/ha-token').read_text().strip()
+    raise ValueError('请为此 HA 地址填写令牌')
+
+
+def ha(cfg, path, limit=512000):
+    return json.loads(request(cfg['ha'] + '/api/' + path, token=token(cfg), limit=limit))
+
+
+def host(cfg, path, body):
+    return request(cfg['host'] + '/api/v3/' + path, body)
+
+
+def basic(cfg, field):
+    # This Host occasionally returns empty or non-JSON HTTP 200 responses.
+    # Retry only idempotent reads, never a notification.
+    for delay in (0, 0.35, 1.1):
+        time.sleep(delay)
+        try:
+            result = json.loads(host(cfg,'basics',{'get':field}))
+            if isinstance(result,dict) and result:
+                return result
+        except (OSError,ValueError):
+            pass
+    raise ValueError('Host 状态读取失败 · '+field)
+
+
+def connected(cfg):
+    devices = basic(cfg,'matrixInfo')
+    return isinstance(devices,dict) and any(isinstance(d,dict) and
+        str(d.get('connected')).lower() == 'true' for d in devices.values())
+
+
+def pointer(data, path):
+    if not path.startswith('/'):
+        raise ValueError('属性路径须以 / 开头')
+    for part in path[1:].split('/'):
+        key = part.replace('~1','/').replace('~0','~')
+        data = data[int(key)] if isinstance(data,list) and key.isdigit() else data[key]
+    return data
+
+
+def select(state, path):
+    if state.get('state') in (None,'unknown','unavailable',''):
+        raise ValueError('实体不可用')
+    value = pointer(state['attributes'], path) if path else state['state']
+    if isinstance(value,bool):
+        return 'ON' if value else 'OFF'
+    if not isinstance(value,(int,float,str)) or str(value).strip().lower() in ('','unknown','unavailable','none','null'):
+        raise ValueError('请选择可显示的单值')
+    return str(value).strip()
+
+
+def format_value(value, decimals):
+    if decimals is None:
+        return value
+    try:
+        num = Decimal(value)
+        if not num.is_finite():
+            raise ValueError('数值无效')
+        return str(num.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP))
+    except InvalidOperation:
+        raise ValueError('需要数值，请改用原文模式') from None
+
+
+def price():
+    for url, path in [
+        ('https://api.coinbase.com/v2/prices/BTC-USD/spot','/data/amount'),
+        ('https://api.kraken.com/0/public/Ticker?pair=XBTUSD','/result/XXBTZUSD/c/0'),
+        ('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd','/bitcoin/usd')]:
+        try:
+            value = str(pointer(json.loads(request(url)),path))
+            if Decimal(value).is_finite() and Decimal(value) >= 0:
+                return value, urlsplit(url).hostname
+        except (OSError, ValueError, KeyError, IndexError, InvalidOperation, TypeError):
+            continue
+    raise ValueError('行情源暂不可用')
+
+
+def validate(card):
+    plugin = PLUGINS[card['plugin']]
+    if not re.fullmatch('[a-z0-9-]{1,40}',card['id']) or not 1 <= len(card['name'].strip()) <= 40:
+        raise ValueError('请检查名称')
+    if card['plugin'] != 'btc-usd':
+        if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',card['entity']):
+            raise ValueError('请选择一个实体')
+        if card['plugin']=='weather' and not card['entity'].startswith('weather.'):
+            raise ValueError('请选择 weather 实体')
+    tpl = card.get('template',plugin['display']['template'])
+    if len(tpl)>64 or not re.fullmatch(r'[^{}]*\{value\}[^{}]*',tpl):
+        raise ValueError('模板中需要一个 {value}')
+    if card.get('decimals') not in (None,0,1,2,3,4,5,6):
+        raise ValueError('小数位无效')
+    if not isinstance(card.get('enabled'),bool) or not isinstance(card.get('aliases',{}),dict):
+        raise ValueError('配置格式错误')
+    return card
+
+
+def render(cfg, card, cache):
+    plugin = PLUGINS[card['plugin']]
+    style = plugin['display']
+    source = card.get('entity','')
+    if card['plugin']=='btc-usd':
+        if 'btc' not in cache:
+            cache['btc']=price()
+        value,source = cache['btc']
+    else:
+        if source not in cache:
+            cache[source]=ha(cfg,'states/'+source)
+        state=cache[source]
+        if card['plugin']=='weather':
+            unit = state['attributes'].get('temperature_unit','°C')
+            if unit not in ('°C','°F'):
+                raise ValueError('温度单位未知')
+            value=select(state,'/temperature')
+            if unit=='°F':
+                value=str((float(value)-32)*5/9)
+        else:
+            value=select(state,card.get('path',''))
+    value=format_value(value,card.get('decimals',style.get('decimals')))
+    value=card.get('aliases',{}).get(value,value)
+    text=card.get('template',style['template']).replace('{value}',value)
+    if card['plugin']=='weather':
+        text=select(state,'').upper().replace('-',' ')+' '+text
+    text=' '.join(text.split())[:80]
+    if not text or not text.isascii():
+        raise ValueError('原屏不支持该字符，请设置英文映射')
+    now=time.time()
+    return dict(text=text,color=style['color'],source=source,updated=int(now),
+                until=now+plugin['maxAgeSeconds'],next=now+plugin['refreshSeconds'])
+
+
+def notify(cfg,result):
+    raw=host(cfg,'notify',dict(data=result['text'],color=list(bytes.fromhex(result['color'][1:])),
+                             force=False,repeat=1))
+    if b'error' in raw.lower() or raw.strip().lower()==b'false':
+        raise ValueError('Host 拒绝消息')
+
+
+def fresh(result,now):
+    return bool(result.get('text')) and result['until']>now
+
+
+def send(cfg,card,result):
+    if not fresh(result,time.time()):
+        raise ValueError('等待有效数据')
+    if not connected(cfg):
+        raise ValueError('屏幕未连接')
+    power=basic(cfg,'powerState')
+    if str(power.get('powerState')).lower()!='true':
+        raise ValueError('屏幕电源已关闭')
+    with LOCK:
+        if cfg is not CONFIG:
+            return
+        notify(cfg,result)
+        STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
+
+
+def cycle():
+    index=0
+    deadline=check=0
+    while True:
+        WAKE.wait(1)
+        WAKE.clear()
+        cfg=CONFIG
+        if not cfg.get('host'):
+            continue
+        cards=[c for c in cfg['cards'] if c['enabled']]
+        cache={}
+        for card in cards:
+            key=card['id']
+            if RESULTS.get(key,{}).get('next',0)>time.time():
+                continue
+            try:
+                result=render(cfg,card,cache)
+            except Exception as exc:
+                result={'error':str(exc) if type(exc) is ValueError else '读取失败，请检查数据源或属性',
+                        'next':time.time()+60}
+            with LOCK:
+                if cfg is CONFIG:
+                    RESULTS[key]=result
+        if time.monotonic()>=check:
+            try:
+                online=connected(cfg)
+            except Exception:
+                online=False
+            with LOCK:
+                if cfg is CONFIG:
+                    STATUS['online']=online
+            check=time.monotonic()+25
+        if time.monotonic()<deadline or not cards:
+            continue
+        for _ in cards:
+            card=cards[index%len(cards)]
+            index+=1
+            result=RESULTS.get(card['id'],{})
+            if fresh(result,time.time()):
+                try:
+                    send(cfg,card,result)
+                except Exception as exc:
+                    STATUS['error']=str(exc) if type(exc) is ValueError else 'Host 未确认 · '+type(exc).__name__
+                break
+        deadline=time.monotonic()+cfg['interval']
+
+
+def save(old,new):
+    global CONFIG
+    with LOCK:
+        if old is not CONFIG:
+            raise ValueError('设置已更新，请刷新页面')
+        tmp=FILE.with_suffix('.tmp')
+        tmp.write_text(json.dumps(new))
+        tmp.replace(FILE)
+        CONFIG=new
+        for key in list(RESULTS):
+            if old.get('ha')!=new['ha'] or old.get('token')!=new.get('token') or not any(
+                    c['id']==key and c['enabled'] and c in old['cards'] for c in new['cards']):
+                RESULTS.pop(key,None)
+        STATUS.update(last='',error='')
+        WAKE.set()
+
+
+def fields(obj, base=''):
+    if isinstance(obj,(dict,list)):
+        entries=obj.items() if isinstance(obj,dict) else enumerate(obj)
+        for k,v in entries:
+            yield from fields(v,base+'/'+str(k).replace('~','~0').replace('/','~1'))
+    else:
+        yield base
+
+
+def api(action,data):
+    cfg=CONFIG
+    if action=='status':
+        with LOCK:
+            return dict(host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
+                        results=dict(RESULTS),status=dict(STATUS))
+    if action=='connect':
+        new=dict(cfg,host=origin(data['host']),ha=origin(data['ha']),interval=int(data['interval']))
+        if not 15<=new['interval']<=3600:
+            raise ValueError('间隔应为 15 至 3600 秒')
+        if new['ha']!=cfg['ha']:
+            new.pop('token',None)
+        if data.get('token','').strip():
+            new['token']=data['token'].strip()
+        if not ha(new,'').get('message'):
+            raise ValueError('HA 未响应')
+        if not connected(new):
+            raise ValueError('未连接 AWTRIX 2 屏幕')
+        save(cfg,new)
+        STATUS['online']=True
+    elif action=='entities':
+        return [{'id':s['entity_id'],'name':s['attributes'].get('friendly_name','')}
+                for s in ha(cfg,'states',12582912)]
+    elif action=='fields':
+        if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',data['entity']):
+            raise ValueError('请先选择实体')
+        return list(fields(ha(cfg,'states/'+data['entity'])['attributes']))[:1500]
+    elif action=='cards':
+        cards=[validate(c) for c in data['cards']]
+        if len(cards)>40 or len({c['id'] for c in cards})!=len(cards):
+            raise ValueError('最多 40 项，标识不可重复')
+        save(cfg,dict(cfg,cards=cards))
+    elif action=='show':
+        card=next(c for c in cfg['cards'] if c['id']==data['id'])
+        result=RESULTS.get(card['id'],{})
+        if not fresh(result,time.time()):
+            result=render(cfg,card,{})
+        send(cfg,card,result)
+    else:
+        raise ValueError('未知请求')
+    return {'ok':True}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def respond(self,status,body,mime='application/json'):
+        if mime=='application/json':
+            body=json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
+            return self.respond(403,{})
+        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}
+        if self.path not in files:
+            return self.respond(404,{})
+        file,mime=files[self.path]
+        self.respond(200,(ROOT/'web'/file).read_bytes(),mime)
+
+    def do_POST(self):
+        h=self.headers
+        if (h.get('Host') not in ('127.0.0.1:7082','localhost:7082')
+                or h.get('Origin')!='http://'+h['Host'] or h.get('Content-Type')!='application/json'
+                or not self.path.startswith('/api/')):
+            return self.respond(403,{})
+        try:
+            n=int(h['Content-Length'])
+            if not 0<n<=65536:
+                raise ValueError('请求大小超限')
+            result=api(self.path[5:],json.loads(self.rfile.read(n)))
+        except Exception as exc:
+            msg='请检查服务地址、令牌、实体与网络'
+            if type(exc) is ValueError and str(exc) and not str(exc).isascii():
+                msg=str(exc)
+            return self.respond(400,{'error':msg})
+        self.respond(200,result)
+
+
+if __name__=='__main__':
+    os.umask(0o077)
+    DATA.mkdir(exist_ok=True)
+    CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
+        host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
+    server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
+    threading.Thread(target=cycle,daemon=True).start()
+    server.serve_forever()

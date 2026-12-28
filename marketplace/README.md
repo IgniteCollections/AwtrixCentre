@@ -1,19 +1,18 @@
-# 社区插件市场 · 预览目录
+# 社区插件市场
 
-[机器可读索引](index.json) · [清单规范](plugin.schema.json) · [开发指南](../docs/plugins.md)
+[索引](index.json) · [清单规范](plugin.schema.json) · [开发指南](../docs/plugins.md)
 
-这里收录可阅读、可复制和可投稿的声明式插件。当前仅提供目录和示例，尚无安装器或运行服务。下表使用模拟输入，输出为滚动前的文本。
+| 清单 | 状态 | 说明 |
+| --- | --- | --- |
+| [HA 实体](plugins/ha-entity/plugin.json) | 内置 | 任意域的状态或属性，可添加多个实例 |
+| [天气](plugins/weather/plugin.json) | 内置 | 选择 HA weather 实体，自动转换温度 |
+| [BTC 美元价](plugins/btc-usd/plugin.json) | 内置 | 直接查询网络报价 |
+| [温度示例](plugins/ha-temperature/plugin.json) | 预览 | 在 HA 实体插件中用 IN {value}C 复现 |
 
-| 插件 | 用户在本地选择的数据源 | 输入示例 | 预期显示 |
-| --- | --- | --- | --- |
-| [HA 室内温度](plugins/ha-temperature/plugin.json) | 摄氏度传感器 | 状态字符串 `"21.4"` | `IN 21.4C` |
-| [室外气温](plugins/weather/plugin.json) | 返回当前摄氏度的天气接口 | `{"current":{"temperature_2m":16.8}}` | `OUT 16.8C` |
-| [BTC 美元价](plugins/btc-usd/plugin.json) | 返回美元报价的行情接口 | `{"bitcoin":{"usd":62001}}` | `BTC $62001` |
+当前程序只运行三个已审核的内置插件。第三方可投稿清单，暂不支持一键联网安装。
 
-## 投稿
-
-1. Fork 项目，从最新的 pre-release 建分支，复制一个相近的示例到 plugins/新标识/plugin.json。
+1. Fork 项目，从最新 pre-release 建分支，复制示例到 plugins/新标识/plugin.json。
 2. 按规范修改清单，更新索引和上表。提供输入单位、成功样例、缺失字段样例、来源和授权说明。提交者须有权公开所提交内容。
-3. 向 pre-release 提交 PR。维护者核对清单、来源、数据访问范围、兼容性及模拟结果。合并后进入预览目录。安装和实机验证通过前保持 preview。
+3. 向 pre-release 提交 PR。维护者核对来源、绑定、数据权限及模拟结果。未集成到运行时的清单保持 preview。
 
-更新时沿用标识并提高版本。下架时从索引移除，记录原因并保留历史。发现密钥泄漏时不要在公开讨论中粘贴原值。
+更新时沿用标识并提高版本，下架保留历史。不要在公开讨论中粘贴密钥或实际设备配置。

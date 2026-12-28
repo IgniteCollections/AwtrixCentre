@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AwtrixCentre · 屏幕轮播</title>
+<link rel="stylesheet" href="/style.css">
+<header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong><span id="online">AWTRIX 2 检查中</span></div></header>
+<main>
+<h1>屏幕轮播</h1><div class="sub">AWTRIX 2</div>
+<div class="grid">
+<section>
+<article><div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="文字模拟预览"></canvas></div></div>
+<div class="bar"><h2 id="current">尚无插件</h2><button id="show" disabled>立即显示</button></div></article>
+<div class="bar heading"><h2>轮播列表</h2><button id="add" class="dark">＋ 添加插件</button></div>
+<div id="list"></div>
+<p id="error" role="alert"></p>
+</section>
+<form id="connect">
+<h2>连接设置</h2>
+<label>AWTRIX 2 Host<input id="host" placeholder="http://awtrix2.local:7000" type="url" required></label>
+<label>Home Assistant URL<input id="ha" placeholder="http://homeassistant.local:8123" type="url" required></label>
+<label>长期访问令牌<input id="token" type="password" autocomplete="new-password" placeholder="已配置时留空即可"></label>
+<label>轮播间隔（秒）<input id="interval" type="number" min="15" max="3600" value="22" required></label>
+<button class="dark wide">保存并连接</button>
+<p id="message" role="status"></p>
+</form>
+</div>
+</main>
+<dialog id="editor">
+<form id="card">
+<div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
+<label>插件<select id="plugin"><option value="ha-entity">Home Assistant 实体</option><option value="weather">天气 · HA</option><option value="btc-usd">BTC 美元价</option></select></label>
+<label>显示名称<input id="name" required maxlength="40"></label>
+<label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
+<div id="custom">
+<label>显示内容<select id="path"><option value="">实体状态</option></select></label>
+<label>文字模板<input id="template" value="{value}" maxlength="64"></label>
+<label>小数位<select id="decimals"><option value="">原文</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label>状态映射（可选）<textarea id="aliases" placeholder="每行一组，例如 on=ON"></textarea></label>
+</div>
+<small>屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
+<p id="warning" role="alert"></p>
+<button class="dark wide">保存插件</button>
+</form>
+</dialog>
+<script src="/app.js"></script>
+</html>

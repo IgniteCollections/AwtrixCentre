@@ -11,13 +11,19 @@
       "id": "weather",
       "version": "0.1.0",
       "manifest": "plugins/weather/plugin.json",
-      "status": "preview"
+      "status": "builtin"
     },
     {
       "id": "btc-usd",
       "version": "0.1.0",
       "manifest": "plugins/btc-usd/plugin.json",
-      "status": "preview"
+      "status": "builtin"
+    },
+    {
+      "id": "ha-entity",
+      "version": "0.1.0",
+      "manifest": "plugins/ha-entity/plugin.json",
+      "status": "builtin"
     }
   ]
 }

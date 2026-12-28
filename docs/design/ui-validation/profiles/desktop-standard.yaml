@@ -1,0 +1,5 @@
+id: desktop-standard
+locale: zh-CN
+viewport: [1487,1058]
+mobile: [390,844]
+fixture: 模拟服务配置和三张示例卡片，截图使用短文本
