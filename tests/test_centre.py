@@ -43,6 +43,20 @@ class Cards(unittest.TestCase):
             self.assertTrue(c.basic({},'powerState')['powerState'])
             self.assertEqual(send.call_count,2)
 
+    def test_consecutive_empty_reads_before_each_valid_state(self):
+        replies=[b'']*5+[b'{"screen":{"connected":"true"}}']+[b'']*5+[b'{"powerState":true}']
+        with patch.object(c.time,'sleep'), patch.object(c,'host',side_effect=replies) as host:
+            c.require_display({})
+            self.assertEqual([call.args[2]['get'] for call in host.call_args_list],
+                             ['matrixInfo']*6+['powerState']*6)
+
+    def test_failed_reads_stop_before_notify(self):
+        for response,limit in [(b'',8),(TimeoutError(),3)]:
+            with patch.object(c.time,'sleep'), patch.object(c,'host',side_effect=[response]*limit) as host:
+                with self.assertRaises(c.HostStateError):
+                    c.send(c.CONFIG,{'id':'demo'},{'text':'test','until':float('inf')})
+                self.assertEqual([call.args[1] for call in host.call_args_list],['basics']*limit)
+
     def test_real_manifest_path(self):
         a={'id':'a','name':'A','plugin':'ha-entity','entity':'media_player.test',
            'path':'/nested/0/title','template':'Now {value}','enabled':True}

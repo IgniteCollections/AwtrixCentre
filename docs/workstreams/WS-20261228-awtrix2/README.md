@@ -41,3 +41,5 @@
 [AC-18 HA 自动匹配图库](changes/AC-18-modify-auto-icons/brief.md) 根据设备与显示字段匹配，保留手动选择。
 
 [AC-19 共享目录和 GHCR](changes/AC-19-modify-distribution/brief.md) 拆分插件与图标分发，增加保留配置升级、自动检查与镜像发布。
+
+[AC-20 修复时钟独占轮播](changes/AC-20-fix-rotation/brief.md) 处理旧 Host 连续空响应。
