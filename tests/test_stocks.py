@@ -33,11 +33,11 @@ class Stocks(unittest.TestCase):
         def row(k):
             return {'text':k+' 1.00 +2.11%', 'symbol':k, 'until':float('inf')}
         with patch.object(c,'QUOTES',{'AAPL':row('AAPL'),'BHP.AX':{'error':'no quote'},'000001.SZ':row('000001.SZ')}),patch.object(c,'RESULTS',{}):
-            self.assertEqual(c.stock_result(cfg,card)['symbol'],'AAPL')
+            self.assertEqual(c.market_result(cfg,card)['symbol'],'AAPL')
             c.RESULTS['x']=row('AAPL')
-            self.assertEqual(c.stock_result(cfg,card)['symbol'],'000001.SZ')
+            self.assertEqual(c.market_result(cfg,card)['symbol'],'000001.SZ')
             c.RESULTS['x']=row('000001.SZ')
-            self.assertEqual(c.stock_result(cfg,card)['symbol'],'AAPL')
+            self.assertEqual(c.market_result(cfg,card)['symbol'],'AAPL')
 
     def test_card_isolation(self):
         cfg={'installed':{'stocks':c.CATALOG['stocks']}}
@@ -137,7 +137,7 @@ class Palette(unittest.TestCase):
         cfg['cards']=[card]
         quote=dict(s.quote('AAPL',101,100,1000),until=float('inf'))
         with patch.object(c,'CONFIG',cfg),patch.object(c,'QUOTES',{'AAPL':quote}),patch.object(c,'RESULTS',{}):
-            result=c.stock_result(cfg,card)
+            result=c.market_result(cfg,card)
             self.assertEqual(t.change_ink(result),0x07ff)
             self.assertEqual(t.change_ink(dict(result,change='-1.00%')),t.rgb565('#ffaa11'))
             self.assertEqual(c.api('status',{})['results']['q']['frames'],list(t.frames(result)))

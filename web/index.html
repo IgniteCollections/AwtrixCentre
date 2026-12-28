@@ -54,11 +54,17 @@
 <dialog id="editor">
 <form id="card">
 <div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
-<label>插件<select id="plugin"><option value="ha-entity">Home Assistant 实体</option><option value="weather">天气 · HA</option><option value="btc-usd">BTC 美元价</option></select></label>
+<label>插件<select id="plugin"><option value="ha-entity">Home Assistant 实体</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
 <label>显示名称<input id="name" required maxlength="40"></label>
 <div id="stockFields" hidden>
-<label>股票代码<textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
-<small>美股 AAPL · 澳股 BHP.AX · A 股 600519.SH、000001.SZ、920001.BJ。用逗号或换行分隔，最多 20 只。</small>
+<label><span id="symbolLabel">股票代码</span><textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
+<small id="stockHelp">美股 AAPL · 澳股 BHP.AX · A 股 600519.SH、000001.SZ、920001.BJ。用逗号或换行分隔，最多 20 只。</small>
+<div id="coinHelp" hidden>
+<div id="quickCoins" aria-label="快捷添加币种"></div>
+<small>填写币种代码，逗号或换行分隔，最多 20 种。仅支持有美元现货报价的币种。</small>
+<label>价格小数位<select id="coinDecimals"><option value="">自动 · 按币价调整</option>
+<option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+</div>
 <label>涨跌配色<select id="palette">
 <option value="market">按市场 · A 股红涨，美股和澳股绿涨</option>
 <option value="red-up">红涨绿跌</option>
@@ -70,7 +76,8 @@
 <label>下跌<input type="color" id="downColor" value="#ff4040"></label>
 </div>
 <div id="quotes"></div>
-<small>保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
+<small id="coinTime" hidden>按填写顺序轮播美元价格与过去 24 小时涨跌幅，每 2 分钟刷新。没有专属图标时显示币种代码。行情可能延迟。</small>
+<small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
 <label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
 <div id="haFields" hidden>
@@ -87,7 +94,7 @@
 </div>
 <div id="custom">
 <label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
-<small id="btcNote" hidden>屏幕左侧固定 ₿，右侧滚动美元价格。文字模板用于后台列表，小数位会同步到屏幕。</small>
+
 <label>文字模板<input id="template" value="{value}" maxlength="64"></label>
 <label>小数位<select id="decimals"><option value="">原文</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label>状态映射（可选）<textarea id="aliases" placeholder="每行一组，例如 on=ON"></textarea></label>

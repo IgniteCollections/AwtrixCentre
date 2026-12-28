@@ -120,3 +120,6 @@ summary{font-weight:600;cursor:pointer}
 #iconGrid canvas{background:#19211e;border-radius:5px;padding:3px;width:34px}
 #iconGrid [aria-pressed=true]{border-color:#167641;background:#dcfae5;box-shadow:inset 0 0 0 1px #167641}
 @media(max-width:440px){#iconGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#quickCoins{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#quickCoins button{font-size:13px;padding:5px 9px;border-color:#c5d0c8;color:#126339}
+#quickCoins button:disabled{color:#536158;background:#edf1ee;opacity:1}

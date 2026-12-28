@@ -39,7 +39,7 @@
     },
     {
       "id": "btc-usd",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": "plugins/btc-usd/plugin.json",
       "status": "builtin"
     }

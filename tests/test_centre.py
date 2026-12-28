@@ -57,8 +57,8 @@ class Cards(unittest.TestCase):
     def test_weather_and_price(self):
         with patch.object(c,'ha',return_value={'state':'sunny','attributes':{'temperature':77,'temperature_unit':'°F'}}):
             self.assertEqual(c.render({},dict(plugin='weather',entity='weather.home'),{})['text'],'SUNNY 25.0C')
-        with patch.object(c,'request',side_effect=[OSError(),b'{"result":{"XXBTZUSD":{"c":["123.75"]}}}']):
-            self.assertEqual(c.render({},dict(plugin='btc-usd'),{})['text'],'BTC $124')
+        with patch.object(c,'COINS',{'BTC':dict(c.coins.quote('BTC','123.75',2,'test'),until=float('inf'))}):
+            self.assertEqual(c.render({},dict(id='btc',plugin='btc-usd'),{})['text'],'BTC $124  24h +2.00%')
 
     def test_token_not_forwarded(self):
         with patch.dict(c.os.environ,AC_HA_URL='http://primary'):
