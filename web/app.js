@@ -1,0 +1,156 @@
+'use strict'
+const $ = id => document.getElementById(id)
+const names = {'ha-entity':'Home Assistant','weather':'天气','btc-usd':'BTC 美元价'}
+let state, chosen, editing, entities=[], initialized=false, serial=0
+async function api(action, data={}) {
+  const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const res=await response.json()
+  if(!response.ok) throw Error(res.error||'请求失败')
+  return res
+}
+const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n}
+const logo=$('logo').getContext('2d')
+logo.fillStyle='#10b834'
+;[260,136,508,886,2047,1539,1277,80,396].forEach((bits,y)=>{
+  for(let i=0;i<11;i++) if(bits&(1<<i)) logo.fillRect(i*4,y*4,4,4)
+})
+const dots=$('matrix').getContext('2d'),buf=document.createElement('canvas')
+buf.width=900;buf.height=10
+const ctx=buf.getContext('2d',{willReadFrequently:true})
+let lastText='',width=0,pixels,color,offset=0
+function preview(text,ink){
+  if(text+ink===lastText)return
+  lastText=text+ink; color=ink; offset=0
+  ctx.clearRect(0,0,900,10)
+  ctx.font='bold 10px monospace'
+  ctx.fillText(text,0,9)
+  width=Math.ceil(ctx.measureText(text).width)
+  pixels=ctx.getImageData(0,0,900,10).data
+  paint()
+}
+function paint(){
+  if(!pixels)return
+  dots.clearRect(0,0,800,200)
+  for(let x=0;x<40;x++)for(let y=0;y<10;y++){
+    const i=width<=40?x-Math.floor((40-width)/2):(x+offset)%(width+6)
+    const lit=i>=0 && pixels[4*(900*y+i)+3]>80
+    dots.fillStyle=lit?color:'#282928'
+    dots.shadowBlur=lit?14:0;dots.shadowColor=color
+    dots.beginPath();dots.arc(10+x*20,10+y*20,7.3,0,Math.PI*2);dots.fill()
+  }
+}
+setInterval(()=>{if(width>40&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){offset++;paint()}},180)
+function selectCard(){
+  const c=state.cards.find(c=>c.id===chosen)||state.cards[0]
+  chosen=c?.id
+  const r=state.results[chosen]
+  $('current').textContent=c?.name||'尚无插件'
+  $('show').disabled=!c
+  preview(r?.text||'--',r?.color||'#63ffab')
+}
+async function refresh(){
+  const next=await api('status')
+  if(!initialized){
+    for(const k of ['host','ha','interval'])$(k).value=next[k]
+    initialized=true
+  }
+  if(JSON.stringify(next)===JSON.stringify(state))return
+  if(next.status.sent!==state?.status.sent)chosen=next.status.last
+  state=next
+  $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
+  $('online').className=state.status.online?'ok':''
+  $('error').textContent=state.status.error||''
+  selectCard()
+  $('list').replaceChildren()
+  if(!state.cards.length)$('list').textContent='保存连接后，添加第一个插件。'
+  for(const c of state.cards){
+    const r=state.results[c.id],row=node('div','row'+(c.id===chosen?' active':''),'')
+    const pick=node('button','choose',c.name)
+    pick.append(node('small','',!c.enabled?'已暂停':r?.error||'预览：'+(r?.text||'正在读取')))
+    pick.title='编辑插件'
+    pick.onclick=()=>{chosen=c.id;selectCard();edit(c)}
+    const toggle=node('button','toggle','')
+    toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',c.name)
+    toggle.setAttribute('aria-checked',String(c.enabled))
+    toggle.onclick=()=>saveCards(state.cards.map(a=>a===c?{...a,enabled:!a.enabled}:a)).catch(fail)
+    const remove=node('button','remove','×')
+    remove.setAttribute('aria-label','删除'+c.name)
+    remove.onclick=()=>{if(confirm('删除“'+c.name+'”？'))saveCards(state.cards.filter(a=>a!==c)).catch(fail)}
+    const icon=node('span','icon '+c.plugin,{'ha-entity':'⌂',weather:'☀','btc-usd':'₿'}[c.plugin])
+    row.append(icon,pick,toggle,remove);$('list').append(row)
+  }
+}
+function fail(e){$('error').textContent=e.message}
+async function saveCards(cards){
+  await api('cards',{cards});await refresh()
+}
+$('connect').onsubmit=async e=>{
+  e.preventDefault();$('message').textContent='正在验证连接…'
+  try{
+    await api('connect',Object.fromEntries(['host','ha','token','interval'].map(k=>[k,$(k).value])))
+    $('token').value='';entities=[];$('message').textContent='已连接 Home Assistant 和 AWTRIX 2'
+    await refresh()
+  }catch(e){$('message').textContent=e.message}
+}
+$('show').onclick=async()=>{
+  $('show').disabled=true
+  try{await api('show',{id:chosen});await refresh();$('error').textContent='已提交，等待当前应用结束'}
+  catch(e){fail(e)}finally{$('show').disabled=false}
+}
+function choices(){
+  const type=$('plugin').value
+  $('entityRow').hidden=type==='btc-usd';$('custom').hidden=type!=='ha-entity'
+  $('entity').required=type!=='btc-usd'
+  $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
+}
+async function paths(value=''){
+  const id=$('entity').value, rev=++serial
+  $('path').replaceChildren(new Option('实体状态',''))
+  if(value)$('path').append(new Option(value,value,true,true))
+  if(!id||$('plugin').value!=='ha-entity')return
+  try{
+    const fields=await api('fields',{entity:id})
+    if(rev!==serial)return
+    for(const p of fields)if(p!==value)$('path').append(new Option(p,p))
+    $('warning').textContent=''
+  }catch(e){$('warning').textContent=e.message}
+}
+function edit(card){
+  editing=card
+  $('title').textContent=card?'编辑插件':'添加插件'
+  $('warning').textContent=''
+  $('plugin').value=card?.plugin||'ha-entity'
+  $('name').value=card?.name||names[$('plugin').value]
+  $('entity').value=card?.entity||''
+  $('template').value=card?.template||'{value}'
+  $('decimals').value=card?.decimals??''
+  $('aliases').value=Object.entries(card?.aliases||{}).map(([a,b])=>a+'='+b).join('\n')
+  choices();paths(card?.path)
+  $('editor').showModal()
+  if(!entities.length&&state.ha)api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
+}
+$('entity').onchange=()=>paths()
+$('plugin').onchange=()=>{$('name').value=names[$('plugin').value];$('entity').value='';choices();paths()}
+$('close').onclick=()=>$('editor').close()
+$('add').onclick=()=>edit()
+$('card').onsubmit=async e=>{
+  e.preventDefault()
+  const plugin=$('plugin').value
+  const card={id:editing?.id||crypto.randomUUID(),plugin,name:$('name').value,enabled:editing?.enabled??true}
+  if(plugin!=='btc-usd')card.entity=$('entity').value
+  if(plugin==='ha-entity'){
+    card.path=$('path').value;card.template=$('template').value
+    card.decimals=$('decimals').value===''?null:Number($('decimals').value)
+    card.aliases=Object.fromEntries($('aliases').value.split('\n').filter(a=>a.includes('=')).map(a=>[a.slice(0,a.indexOf('=')),a.slice(a.indexOf('=')+1)]))
+  }
+  try{
+    chosen=card.id
+    await saveCards(editing?state.cards.map(c=>c.id===card.id?card:c):[...state.cards,card])
+    $('editor').close()
+  }catch(e){$('warning').textContent=e.message}
+}
+async function poll(){
+  try{await refresh()}catch(e){fail(e);$('online').className='';$('online').textContent='服务离线';state=undefined}
+  setTimeout(poll,5000)
+}
+poll()

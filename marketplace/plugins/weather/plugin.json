@@ -2,16 +2,15 @@
   "apiVersion": "awtrixcentre/v0.1",
   "id": "weather",
   "version": "0.1.0",
-  "name": "室外气温",
+  "name": "HA 天气",
   "source": {
-    "provider": "http.json",
-    "binding": "weather_c",
-    "pointer": "/current/temperature_2m"
+    "provider": "ha.state",
+    "binding": "weather"
   },
-  "refreshSeconds": 600,
-  "maxAgeSeconds": 1800,
+  "refreshSeconds": 300,
+  "maxAgeSeconds": 900,
   "display": {
-    "template": "OUT {value}C",
+    "template": "{value}C",
     "color": "#FFD166",
     "decimals": 1
   }

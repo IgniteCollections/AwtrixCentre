@@ -1,0 +1,45 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f5;color:#101210;font:16px system-ui,"PingFang SC",sans-serif}
+header{background:white;border-bottom:1px solid #d6d9d6}
+header div,main{max-width:1130px;margin:auto;padding:0 24px}
+header div,.bar,strong,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header div{height:66px}strong{font-size:26px;letter-spacing:-.7px}
+#online:before{content:"";display:inline-block;background:#aaa;width:12px;height:12px;border-radius:50%;margin-right:10px}
+#online.ok:before{background:#16b741}
+h1,h2,p{margin:0}h1{font-size:44px;letter-spacing:-1px;margin-top:30px}
+h2{font-size:25px}.sub{color:#6d706d;font-size:21px;margin:2px 0 22px}
+.grid{display:grid;grid-template-columns:1.58fr 1fr;gap:22px;align-items:start;padding-bottom:42px}
+section{min-width:0}article,.row,form{background:#fff;border-radius:16px}
+article{overflow:hidden}.mint{padding:7% 9%;background:radial-gradient(ellipse at center,#effff5,#d9f9e6)}
+.device{background:#111;border-radius:24px;padding:11px;box-shadow:inset 0 2px 4px #555,inset 0 -3px 6px #000,0 12px 16px -7px #16372580;border:3px solid #222}
+#matrix{display:block;width:100%}
+article .bar{padding:15px 22px}#current{font-size:21px;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #bfc5bf;border-radius:8px;background:white;padding:10px 12px;min-width:0}
+button{font-weight:650;cursor:pointer;border-color:#151715;white-space:nowrap;padding:8px 17px}
+button:hover{filter:brightness(.89)}button:disabled{opacity:.48;cursor:default}
+.dark{background:#101110;color:white}.wide{width:100%;margin-top:34px;padding:14px}
+.heading{margin:26px 4px 15px}
+.row{border-radius:12px;margin:8px 0;padding:10px 17px;border:1px solid #eceeec;gap:16px}
+.row.active{border-color:#7bcea0}
+.row button{border:0;padding:4px}.row .choose{text-align:left;flex:1;white-space:normal;overflow-wrap:anywhere;font-size:18px}
+.row small,small{display:block;color:#616861;font-size:14px;font-weight:400;margin-top:4px}
+.icon{width:50px;height:50px;border-radius:10px;display:grid;place-items:center;background:#dcfae5;color:#11af37;font-size:29px;font-weight:bold}
+.weather{background:#fff5d9;color:#ffab00}.btc-usd{color:#f98a10;background:#fff0dd}
+.row .toggle{width:48px;border-radius:20px;background:#adb2ad;padding:3px}
+.toggle:before{content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
+.toggle[aria-checked=true]{background:#10b738}.toggle[aria-checked=true]:before{margin-left:auto}
+.remove{font-size:26px;color:#656965}
+form{padding:24px;border:1px solid #d1d6d1}
+label{font-size:17px;font-weight:650;display:block;margin-top:22px}
+input,textarea,select{width:100%;display:block;margin-top:7px;font-size:16px;font-weight:400}
+dialog{width:min(490px,96vw);padding:0;border:none;border-radius:16px}
+dialog::backdrop{background:#14231e66}dialog label{margin-top:12px}
+dialog small{margin-top:14px}dialog .wide{margin-top:16px}
+p:not(:empty){margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+#error,#warning{color:#a33214}
+@media(max-width:760px){
+.grid{grid-template-columns:1fr}header div,main{padding:0 15px}strong{font-size:19px;gap:5px}#logo{width:30px;height:auto}
+#online{font-size:12px}#online:before{width:8px;height:8px;margin-right:4px}
+h1{font-size:32px;margin-top:20px}.sub{font-size:17px}h2{font-size:21px}.device{padding:6px;border-radius:15px}
+.row{padding:10px;gap:8px}.icon{width:38px;height:38px}.row .choose{font-size:16px}
+form{padding:18px}.row small{font-size:13px}article .bar{padding:12px}}
