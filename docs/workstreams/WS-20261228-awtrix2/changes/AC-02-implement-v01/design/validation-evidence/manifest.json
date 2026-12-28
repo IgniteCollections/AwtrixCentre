@@ -1,0 +1,11 @@
+{
+  "commit": "cfb1acd60508dfbd4b9317898420fea682343969",
+  "profile": "desktop-standard",
+  "journey": "AC-UI-01",
+  "version": 1,
+  "qaRun": "20261228-132712",
+  "screenshots": ["desktop.png","mobile.png"],
+  "steps": {"connect":"pass","tokenHidden":"pass","realEntityAndAttribute":"pass","fixtureAdd":"pass","fixturePause":"pass","fixtureDelete":"pass","mobileWidth":"pass"},
+  "deviations": ["Mock data for screenshots and list mutations", "390x844 width check repeated at 390x1350 for clean capture", "No decorative glyphs in preview; token input stays empty"],
+  "failures": []
+}
