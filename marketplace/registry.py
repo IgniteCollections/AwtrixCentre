@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VERSION = 'awtrixcentre/v0.1'
-REMOTE = 'https://raw.githubusercontent.com/IgniteCollections/AwtrixCentre/main/marketplace/catalog.json'
+REMOTE = 'https://raw.githubusercontent.com/IgniteCollections/AwtrixCentre-Plugins/main/catalog.json'
 BUILTINS = ('ha-entity', 'weather', 'btc-usd')
 
 

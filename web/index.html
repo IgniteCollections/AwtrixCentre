@@ -41,6 +41,12 @@
 </main>
 <main id="icons" hidden>
 <div class="pageTitle bar"><h1>像素图库</h1><span id="inventory"></span></div>
+<div class="packBar">
+<small id="packCheck"></small>
+<button id="checkPack">检查更新</button>
+<button class="dark" id="upgradePack" hidden>升级图标包</button>
+</div>
+<p id="packNote" role="status"></p>
 <div id="libraryMount">
 <section id="library">
 <div class="libraryMain">
@@ -88,9 +94,10 @@
 
 <div class="bar pageTitle"><h1>插件市场</h1><div class="actions">
 <button id="import">导入清单</button><input type="file" hidden id="file" accept=".json,application/json">
-<button id="reload" class="dark">刷新目录</button></div></div>
+<button id="reload" class="dark">检查更新</button></div></div>
 <div class="tools"><input id="search" type="search" aria-label="搜索插件" placeholder="搜索插件">
 <div class="tabs"><button aria-pressed="true">全部</button><button aria-pressed="false">已安装</button><button aria-pressed="false">可安装</button></div></div>
+<small id="pluginCheck" class="checkInfo"></small>
 <p id="notice" role="status"></p>
 <section id="catalog" aria-label="市场插件"></section>
 <a class="back" target="_blank" rel="noopener noreferrer" href="https://github.com/IgniteCollections/AwtrixCentre/blob/main/docs/plugins.md">↗ 插件开发指南</a>
@@ -162,7 +169,7 @@
 </div>
 </div>
 <div id="haBrowse" hidden>
-<div class="haHead"><b>选择设备</b><button type="button" id="syncHA">刷新目录</button></div>
+<div class="haHead"><b>选择设备</b><button type="button" id="syncHA">检查更新</button></div>
 <div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
 <div class="haHead"><b>设备图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
 <div id="iconTools">

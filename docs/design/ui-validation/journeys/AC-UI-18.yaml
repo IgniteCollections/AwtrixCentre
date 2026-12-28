@@ -1,0 +1,5 @@
+id: AC-UI-18
+version: 1
+profile: desktop-standard
+precondition: 隔离旧版插件、自定义图标和模拟 Host
+steps: [检查更新, 升级插件, 重开确认配置, 升级图库, 检查已导入图标, 离线回退]

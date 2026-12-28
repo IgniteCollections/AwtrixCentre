@@ -89,7 +89,7 @@
     const q=$('iconQuery').value.trim().toLowerCase().split(/\s+/)
     const group=$('family').value
     const stored=group==='已导入'
-    $('setTitle').textContent=stored?'已导入':'Open Iconic'
+    $('setTitle').textContent=stored?'已导入':state?.distribution?.installed==='1.0.0'?'Open Iconic':'共享图标'
     const items=stored?savedItems:entries
     const hits=items.filter(e=>q.every(word=>e.keywords.includes(word))&&(stored||!group||e.group===group))
     $('matches').textContent=hits.length+' / '+items.length
@@ -155,6 +155,23 @@
     return atlasPromise
   }
   async function loadAtlas(){
+    const {pack}=await api('artwork')
+    if(pack){
+      const lookup=new Map(),atlas=new Map()
+      for(const {id,name,color,keywords,group,mask:hex} of pack.icons){
+        lookup.set(id,id)
+        lookup.set(name,id)
+        let art
+        atlas.set(id,()=>{
+          if(!art){
+            const mask=hex.match(/../g).map(x=>parseInt(x,16))
+            art={id,name,color,keywords:(name+' '+id+' '+keywords).toLowerCase(),group,mask,pixels:paint(mask,color)}
+          }
+          return art
+        })
+      }
+      return {atlas,lookup}
+    }
     const res=await fetch('/open-iconic.svg')
     if(!res.ok)throw Error()
     const paths=new DOMParser().parseFromString(await res.text(),'image/svg+xml').querySelectorAll('defs > path')
@@ -243,3 +260,32 @@
   $('keepArt').onclick=()=>run(true)
   $('tryArt').onclick=()=>run(false)
 })()
+
+
+function packStatus(){
+  const info=state?.distribution
+  if(!info)return
+  $('packCheck').textContent='图标包 v'+info.installed+' · '+checkSummary('icons')
+  $('upgradePack').hidden=!info.upgrade
+  $('upgradePack').textContent='升级至 '+info.latest
+  $('checkPack').disabled=$('upgradePack').disabled=offline
+}
+async function changePack(upgrade){
+  if(offline||!state)return
+  $('checkPack').disabled=$('upgradePack').disabled=true
+  $('packNote').textContent=upgrade?'正在应用图标包…':'正在检查共享图标目录…'
+  try{
+    if(upgrade){
+      await api('upgrade-icons',{version:state.distribution.latest})
+      location.reload()
+      return
+    }
+    await api('refresh-icons')
+    await refresh()
+    $('packNote').textContent=state.distribution.upgrade?'新版本可用，升级会保留已导入的图标及所有轮播设置。':'图标包已是最新版本。'
+  }catch(e){
+    $('packNote').textContent=e.message
+  }finally{packStatus()}
+}
+$('checkPack').onclick=()=>changePack(false)
+$('upgradePack').onclick=()=>changePack(true)

@@ -1,0 +1,8 @@
+**
+!centre.py
+!marketplace/
+!marketplace/**
+!web/
+!web/**
+**/__pycache__/
+**/*.pyc
