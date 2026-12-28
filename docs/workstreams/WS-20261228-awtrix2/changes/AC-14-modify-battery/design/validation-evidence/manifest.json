@@ -1,0 +1,14 @@
+{
+  "ticket":"PER-770",
+  "baseCommit":"702a2bb",
+  "journey":"AC-UI-13",
+  "version":1,
+  "profile":"desktop-standard",
+  "viewports":[[1487,1058],[390,844]],
+  "testRun":"20261228-162316",
+  "browserRun":"20261228-162334",
+  "screenshots":["both.png","capacity.png","percent.png"],
+  "steps":{"both":"pass","capacity":"pass","percent":"pass","saveReload":"pass","mobile":"pass"},
+  "deviations":["Fixture sensor names for privacy"],
+  "hardwareRun":"20261228-162707","matchedFrames":54,"failures":[]
+}

@@ -29,6 +29,15 @@ RULES = ('off','change','equals','below','above','event')
 
 
 def validate(card):
+    mode=card.get('batteryMode')
+    if mode is not None:
+        if mode not in ('capacity','percent','both') or card.get('path'):
+            raise ValueError('请使用电池实体状态及有效显示模式')
+        soc=card.get('socEntity','')
+        if not isinstance(soc,str) or (soc and not re.fullmatch(r'[a-z0-9_]+[.][a-z0-9_]+',soc)):
+            raise ValueError('请选择有效的电量百分比实体')
+        if mode=='both' and (not soc or soc==card['entity']):
+            raise ValueError('请分别选择剩余容量和百分比实体')
     icon = card.get('icon','auto')
     if icon not in ('auto','none',*ICONS):
         raise ValueError('请选择图标')
@@ -152,3 +161,36 @@ def stream(response,active=lambda:True):
                 continue
             if isinstance(event,dict) and isinstance(event.get('data'),dict):
                 yield event
+
+
+def battery_frames(values, color):
+    """Pin the nine-column battery and pan readings at market ticker speed."""
+    ink = ticker.rgb565(color)
+    base = [0] * 256
+    for i, pixel in enumerate(PREVIEW['battery']):
+        base[(i // 9) * 32 + i % 9] = pixel
+    start = 10
+    width = ticker.W - start
+    blank = [0] * ticker.H
+    columns, stops = [], {}
+    for value in values:
+        if columns:
+            columns += [blank] * 6
+        pos = len(columns)
+        digits = ticker.strip(value.removesuffix('kWh'), ink)
+        columns += digits
+        stops[pos] = 1600
+        if value.endswith('kWh'):
+            for ch in 'KWH':
+                columns.append(blank)
+                for mask in (4, 2, 1):
+                    columns.append([0] + [ink if int(row) & mask else 0
+                                          for row in ticker.FONT[ch]] + [0, 0])
+        stops[max(pos, len(columns)-width)] = 1600
+        columns += [blank] * max(0, pos+width-len(columns))
+    for offset in range(4-width, len(columns)-width+1):
+        buf = base.copy()
+        for x in range(width):
+            if offset+x >= 0:
+                buf[start+x::32] = columns[offset+x]
+        yield buf, stops.get(offset, 110)

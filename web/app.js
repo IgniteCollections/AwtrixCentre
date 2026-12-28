@@ -242,6 +242,7 @@ function choices(){
   $('textNote').hidden=isMarket(type)
   drawQuotes()
   $('entity').required=isHA(type)
+  batteryUI()
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
 }
 async function paths(value='',apply=false){
@@ -289,6 +290,8 @@ function edit(card,initial){
   const plugin=state.installed[$('plugin').value]
   $('name').value=card?.name||plugin.name.slice(0,40)
   $('entity').value=card?.entity||''
+  $('batteryMode').value=card?.batteryMode||''
+  $('socEntity').value=card?.socEntity||''
   $('haColor').value=card?.color||plugin.display.color
   $('push').value=card?.push||'off'
   $('trigger').value=card?.trigger||''
@@ -323,13 +326,14 @@ async function loadEntities(){
     if(rev!==directoryRev)return
     entities=grouped?data.rows:data
     if(!grouped){choices();return}
+    $('socList').replaceChildren(...entities.filter(e=>e.id.startsWith('sensor.')).map(e=>new Option(e.name,e.id)))
     locate()
     $('directoryNote').textContent=data.grouped?'可按房间和设备筛选，也可直接搜索实体 ID。':'未获取房间信息，可直接选择或搜索实体。'
   }catch(e){
     if(rev===directoryRev)$('directoryNote').textContent=$('warning').textContent=e.message
   }finally{if(rev===directoryRev)$('syncHA').disabled=false}
 }
-$('entity').oninput=()=>{resetFields();$('middle').value='repeat';actionUI()}
+$('entity').oninput=()=>{$('batteryMode').value='';$('socEntity').value='';resetFields();batteryUI();$('middle').value='repeat';actionUI()}
 $('entity').onchange=()=>{if(isEntity())locate();paths('',true)}
 $('plugin').onchange=()=>{
   const plugin=state.installed[$('plugin').value]
@@ -339,6 +343,7 @@ $('plugin').onchange=()=>{
   $('coinDecimals').value=''
   $('template').value=plugin.display.template
   $('decimals').value=plugin.display.decimals??''
+  $('batteryMode').value='';$('socEntity').value=''
   styles={};drawIcons('auto');$('unit').value='';$('aliases').value='';$('entity').value='';choices();paths();loadEntities()
 }
 $('close').onclick=()=>$('editor').close()
@@ -372,6 +377,13 @@ $('card').onsubmit=async e=>{
     card.path=$('path').value;card.template=$('template').value
     card.decimals=$('decimals').value===''?null:Number($('decimals').value)
     card.aliases=Object.fromEntries($('aliases').value.split('\n').filter(a=>a.includes('=')).map(a=>[a.slice(0,a.indexOf('=')),a.slice(a.indexOf('=')+1)]))
+  }
+  if(plugin==='ha-entity'&&$('batteryMode').value){
+    card.batteryMode=$('batteryMode').value
+    const soc=$('socEntity').value.trim()
+    if(soc)card.socEntity=soc
+    card.icon='battery'
+    card.path=''
   }
   try{
     chosen=card.id
@@ -491,6 +503,7 @@ function drawIcons(selected){
     }
     btn.onclick=()=>{
       grid.dataset.selected=key
+      batteryUI()
       for(const item of grid.children)item.setAttribute('aria-pressed',String(item===btn))
     }
     grid.append(btn)
@@ -581,6 +594,7 @@ function resetFields(){
 function clearSelection(){
   $('entity').value=''
   $('middle').value='repeat'
+  $('batteryMode').value='';$('socEntity').value='';batteryUI()
   actionUI()
   resetFields()
 }
@@ -614,11 +628,13 @@ function suggestStyle(apply){
   const {unit,decimals,icon}=suggestion
   const title=$('iconGrid').querySelector('[data-icon="'+icon+'"]').textContent
   $('styleNote').textContent='建议 · '+title+'图标 · '+(unit||'无单位')+' · '+(decimals==null?'原文':decimals+' 位小数')
+  batteryUI()
   if(!apply){drawIcons($('iconGrid').dataset.selected);return}
   $('unit').value=unit
   $('decimals').value=decimals??''
   $('template').value='{value}'
   drawIcons($('iconGrid').dataset.selected||'auto')
+  batteryUI()
   const name=entities.find(e=>e.id===$('entity').value)?.name
   if(name&&(!$('name').value||$('name').value===lastSuggestedName||$('name').value===state.installed['ha-entity'].name)){
     lastSuggestedName=$('name').value=name.slice(0,40)
@@ -665,3 +681,28 @@ async function loadLogs(){
 }
 $('logSearch').oninput=$('level').onchange=filterLogs
 $('getLogs').onclick=loadLogs
+
+function batteryUI(){
+  const mode=$('batteryMode').value
+  const selected=$('iconGrid').dataset.selected
+  const ha=isEntity()
+  $('batteryPanel').hidden=!ha||!(mode||selected==='battery'||styles['']?.icon==='battery'||styles['']?.unit==='kWh')
+  $('batteryOptions').hidden=!mode
+  $('socRow').hidden=mode==='capacity'
+  $('socEntity').required=ha&&mode==='both'
+  $('socEntity').disabled=!ha||!mode||mode==='capacity'
+  $('iconGrid').inert=ha&&!!mode
+  if(!ha)return
+  for(const id of ['pathRow','haFormat','custom','textNote'])$(id).hidden=!!mode
+  $('batteryHint').textContent=mode==='percent'?'百分比实体留空时使用下方主实体（%）。':
+    '下方主实体提供剩余容量（kWh）。电池图标固定，读数向左滚动。'
+}
+$('batteryMode').onchange=()=>{
+  if($('batteryMode').value){
+    drawIcons('battery')
+    const source=$('entity').value
+    const match=source.replace(/_available_kwh$/,'_soc')
+    if(!$('socEntity').value&&source!==match&&entities.some(e=>e.id===match))$('socEntity').value=match
+  }
+  batteryUI()
+}
