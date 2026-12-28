@@ -21,3 +21,5 @@
 [AC-08 实体按键与音效](changes/AC-08-implement-controls/change.md) 连接 AWTRIX 2 控制器按键，并为每个轮播实例提供手动音效与本地文件库。
 
 [AC-09 HA 实体与事件](changes/AC-09-implement-ha-events/change.md) 提供每张卡片的图标、颜色、推送条件、中键动作和音效配置。
+
+[AC-10 BTC 横滚](changes/AC-10-modify-btc-scroll/change.md) 左侧固定橙色比特币标记，右侧滚动美元价格。

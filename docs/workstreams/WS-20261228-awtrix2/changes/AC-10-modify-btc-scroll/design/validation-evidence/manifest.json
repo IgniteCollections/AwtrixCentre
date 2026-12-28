@@ -1,0 +1,9 @@
+{
+  "journey":"AC-UI-09",
+  "ticket":"PER-760",
+  "browserRun":"20261228-152252",
+  "screenshots":["enter.png","price.png","mobile.png"],
+  "hardwareRun":"20261228-152448",
+  "matchedFrames":21,
+  "tests":49
+}
