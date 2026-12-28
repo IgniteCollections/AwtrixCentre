@@ -58,6 +58,7 @@ async function refresh(){
   if(next.status.sent!==state?.status.sent)chosen=next.status.last
   const changed=JSON.stringify([state?.installed,state?.cards])!==JSON.stringify([next.installed,next.cards])
   state=next
+  if($('editor').open)drawQuotes()
   if(changed) window.dispatchEvent(new Event('registrychange'))
   $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
   $('online').className=state.status.online?'ok':''
@@ -69,6 +70,10 @@ async function refresh(){
     const r=state.results[c.id],row=node('div','row'+(c.id===chosen?' active':''),'')
     const pick=node('button','choose',c.name)
     pick.append(node('small','',!c.enabled?'已暂停':r?.error||'预览：'+(r?.text||'正在读取')))
+    if(c.plugin==='stocks'){
+      const missing=c.symbols.filter(k=>state.quotes[k]?.error)
+      pick.append(node('small','',c.symbols.length+' 只自选'+(missing.length?' · 暂无报价：'+missing.join('、'):'')))
+    }
     pick.title='编辑插件'
     pick.onclick=()=>{chosen=c.id;selectCard();edit(c)}
     const toggle=node('button','toggle','')
@@ -99,9 +104,35 @@ $('show').onclick=async()=>{
   try{await api('show',{id:chosen});await refresh();$('error').textContent='已提交，等待当前应用结束'}
   catch(e){fail(e)}finally{$('show').disabled=false}
 }
+function tickers(){
+  return $('symbols').value.toUpperCase().split(/[\s,，;；、]+/).filter(Boolean)
+}
+function drawQuotes(){
+  const list=$('quotes')
+  list.replaceChildren()
+  if($('plugin').value!=='stocks')return
+  for(const ticker of [...new Set(tickers())].slice(0,20)){
+    const q=state.quotes?.[ticker]
+    const row=node('div','quote','')
+    row.append(node('b','',ticker))
+    if(q?.price && q.until*1000>Date.now()){
+      const time=new Date(q.asOf*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+      const direction=q.change.startsWith('+')?'gain':q.change.startsWith('-')?'loss':''
+      row.append(node('span','',q.currency+' '+q.price),node('b',direction,q.change),node('small','',time+' · '+q.source))
+    }else{
+      row.append(node('small','emptyQuote',q?.error||'保存后获取报价'))
+    }
+    list.append(row)
+  }
+}
+$('symbols').oninput=drawQuotes
 function choices(){
   const type=$('plugin').value
-  $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'
+  $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||type==='stocks'
+  $('stockFields').hidden=type!=='stocks'
+  $('symbols').required=type==='stocks'
+  $('textNote').hidden=type==='stocks'
+  drawQuotes()
   $('entity').required=isHA(type)
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
 }
@@ -129,12 +160,17 @@ function edit(card,initial){
   const plugin=state.installed[$('plugin').value]
   $('name').value=card?.name||plugin.name.slice(0,40)
   $('entity').value=card?.entity||''
+  $('symbols').value=card?.symbols?.join(', ')||'AAPL'
   $('template').value=card?.template||plugin.display.template
   $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
   $('aliases').value=Object.entries(card?.aliases||{}).map(([a,b])=>a+'='+b).join('\n')
   choices();paths(card?.path)
   $('editor').showModal()
-  if(!entities.length&&state.ha)api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
+  loadEntities()
+}
+function loadEntities(){
+  if(isHA($('plugin').value)&&!entities.length&&state.ha)
+    api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
 }
 $('entity').onchange=()=>paths()
 $('plugin').onchange=()=>{
@@ -142,7 +178,7 @@ $('plugin').onchange=()=>{
   $('name').value=plugin.name.slice(0,40)
   $('template').value=plugin.display.template
   $('decimals').value=plugin.display.decimals??''
-  $('aliases').value='';$('entity').value='';choices();paths()
+  $('aliases').value='';$('entity').value='';choices();paths();loadEntities()
 }
 $('close').onclick=()=>$('editor').close()
 $('add').onclick=()=>edit()
@@ -151,7 +187,8 @@ $('card').onsubmit=async e=>{
   const plugin=$('plugin').value
   const card={id:editing?.id||crypto.randomUUID(),plugin,name:$('name').value,enabled:editing?.enabled??true}
   if(isHA(plugin))card.entity=$('entity').value
-  if(plugin!=='weather'){
+  if(plugin==='stocks')card.symbols=tickers()
+  else if(plugin!=='weather'){
     card.path=$('path').value;card.template=$('template').value
     card.decimals=$('decimals').value===''?null:Number($('decimals').value)
     card.aliases=Object.fromEntries($('aliases').value.split('\n').filter(a=>a.includes('=')).map(a=>[a.slice(0,a.indexOf('=')),a.slice(a.indexOf('=')+1)]))

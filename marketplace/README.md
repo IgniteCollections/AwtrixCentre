@@ -14,6 +14,7 @@
 
 | 插件 | 数据源 | 默认显示 |
 | --- | --- | --- |
+| [股票行情](plugins/stocks/plugin.json) | [美股、澳股和 A 股自选列表](../docs/stocks.md) | AAPL 102.50 +2.50% |
 | [室内湿度](plugins/ha-humidity/plugin.json) | HA 相对湿度，百分数 | RH 48% |
 | [家庭用电](plugins/ha-power/plugin.json) | HA 瞬时功率，瓦 | PWR 835W |
 | [HA 室内温度](plugins/ha-temperature/plugin.json) | HA 摄氏度 | IN 22.1C |

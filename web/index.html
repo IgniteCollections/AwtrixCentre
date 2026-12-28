@@ -42,6 +42,12 @@
 <div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
 <label>插件<select id="plugin"><option value="ha-entity">Home Assistant 实体</option><option value="weather">天气 · HA</option><option value="btc-usd">BTC 美元价</option></select></label>
 <label>显示名称<input id="name" required maxlength="40"></label>
+<div id="stockFields" hidden>
+<label>股票代码<textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
+<small>美股 AAPL · 澳股 BHP.AX · A 股 600519.SH、000001.SZ、920001.BJ。用逗号或换行分隔，最多 20 只。</small>
+<div id="quotes"></div>
+<small>保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。时间按本机时区显示。</small>
+</div>
 <label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
 <div id="custom">
 <label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
@@ -49,7 +55,7 @@
 <label>小数位<select id="decimals"><option value="">原文</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label>状态映射（可选）<textarea id="aliases" placeholder="每行一组，例如 on=ON"></textarea></label>
 </div>
-<small>屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
+<small id="textNote">屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
 <p id="warning" role="alert"></p>
 <button class="dark wide">保存到轮播</button>
 </form>

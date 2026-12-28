@@ -1,0 +1,11 @@
+{
+  "commit":"c626f7e6946a0b8ef02b56c58c09705887d11f6b",
+  "profile":"desktop-standard",
+  "journey":"AC-UI-03",
+  "version":1,
+  "qaRun":"20261228-135610",
+  "screenshots":["stocks.png","mobile.png"],
+  "steps":{"install":"pass","inputValidation":"pass","deduplication":"pass","reload":"pass","multiMarketQuotes":"pass","hostDelivery":"pass","defaultExample":"pass","preserveCards":"pass"},
+  "deviations":["1487x1058 and 390x1050 for full dialog views","Added quote time and source","Device screenshots retained only in private QA archive"],
+  "failures":[]
+}
