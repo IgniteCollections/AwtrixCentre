@@ -1,18 +1,24 @@
-# 社区插件市场
+# AwtrixCentre 插件市场
 
-[索引](index.json) · [清单规范](plugin.schema.json) · [开发指南](../docs/plugins.md)
+[打开本机市场](http://127.0.0.1:7082/#market) · [开发与投稿](../docs/plugins.md) · [Schema](plugin.schema.json)
 
-| 清单 | 状态 | 说明 |
+## 在后台使用
+
+1. 搜索插件，或点「可安装」查看新条目。点「安装」确认版本、数据源和模板。安装只保存清单。
+2. 选择实体或属性，检查单位和小数位，保存到轮播。关闭弹窗不会卸载插件，稍后可点「配置」完成绑定。
+3. 需要多条卡片时点「新增」。配置打开第一项，编辑其他项可从轮播列表点对应名称。
+4. 从轮播页删除卡片只移除一个实例。市场「卸载」会列出全部关联实例，确认后删除这些配置和插件快照。设备已经接收的消息仍会播完。
+5. 「刷新目录」从本项目 GitHub main 读取已发布的 [catalog.json](catalog.json)。刷新失败可继续使用本地目录。已安装版本保持原样，切换版本需记录配置后卸载并重装。
+
+## 随附目录
+
+| 插件 | 数据源 | 默认显示 |
 | --- | --- | --- |
-| [HA 实体](plugins/ha-entity/plugin.json) | 内置 | 任意域的状态或属性，可添加多个实例 |
-| [天气](plugins/weather/plugin.json) | 内置 | 选择 HA weather 实体，自动转换温度 |
-| [BTC 美元价](plugins/btc-usd/plugin.json) | 内置 | 直接查询网络报价 |
-| [温度示例](plugins/ha-temperature/plugin.json) | 预览 | 在 HA 实体插件中用 IN {value}C 复现 |
+| [室内湿度](plugins/ha-humidity/plugin.json) | HA 相对湿度，百分数 | RH 48% |
+| [家庭用电](plugins/ha-power/plugin.json) | HA 瞬时功率，瓦 | PWR 835W |
+| [HA 室内温度](plugins/ha-temperature/plugin.json) | HA 摄氏度 | IN 22.1C |
+| [Home Assistant 实体](plugins/ha-entity/plugin.json) | 任意授权实体状态或属性 | 自定义 |
+| [天气](plugins/weather/plugin.json) | HA weather 实体 | SUNNY 25.0C |
+| [比特币美元价格](plugins/btc-usd/plugin.json) | 内置报价源 | BTC $62001 |
 
-当前程序只运行三个已审核的内置插件。第三方可投稿清单，暂不支持一键联网安装。
-
-1. Fork 项目，从最新 pre-release 建分支，复制示例到 plugins/新标识/plugin.json。
-2. 按规范修改清单，更新索引和上表。提供输入单位、成功样例、缺失字段样例、来源和授权说明。提交者须有权公开所提交内容。
-3. 向 pre-release 提交 PR。维护者核对来源、绑定、数据权限及模拟结果。未集成到运行时的清单保持 preview。
-
-更新时沿用标识并提高版本，下架保留历史。不要在公开讨论中粘贴密钥或实际设备配置。
+最后三项默认安装，允许卸载。示例数值仅演示格式。请为功率插件选择单位为 W 的实体，kW 输入不会自动换算。其他开发者提供的 JSON 文件可直接通过「导入清单」安装。卸载本地导入插件后，再次安装需要原始文件。

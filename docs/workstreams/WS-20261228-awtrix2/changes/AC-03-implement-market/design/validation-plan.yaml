@@ -1,0 +1,7 @@
+profile: desktop-standard
+journeys: [{id: AC-UI-02, version: 1}]
+reference: design/reference.png
+required_checkpoints: [market, mobile]
+evidence_directory: design/validation-evidence
+visual_acceptance: [延续现有管理页, 单列表, 移动端无横向溢出]
+interaction_acceptance: [搜索, 安装, 绑定, 刷新保留, 卸载, 拒绝不兼容清单]

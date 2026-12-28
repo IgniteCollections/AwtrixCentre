@@ -7,3 +7,5 @@
 | [AC-01 接口与协议](changes/AC-01-investigate-host/change.md) | 调研完成 | 先用 Host 应用接口，控制器驱动留作后续独立验证 |
 
 [AC-02 V0.1](changes/AC-02-implement-v01/change.md) 在原 Host 上用一次性通知验证了实际轮播。后续先读[运行说明](../../../README.md)与[插件契约](../../plugins.md)。不要将早期临时应用提案当成已部署的驱动。
+
+[AC-03 插件市场](changes/AC-03-implement-market/change.md) 支持安装、导入、配置和卸载。清单与投稿约定见[开发指南](../../plugins.md)。

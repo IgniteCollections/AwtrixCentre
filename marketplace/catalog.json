@@ -1,0 +1,104 @@
+[
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "ha-humidity",
+    "version": "0.1.0",
+    "name": "室内湿度",
+    "source": {
+      "provider": "ha.state",
+      "binding": "humidity"
+    },
+    "refreshSeconds": 60,
+    "maxAgeSeconds": 180,
+    "display": {
+      "template": "RH {value}%",
+      "color": "#57B9FF",
+      "decimals": 0
+    }
+  },
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "ha-power",
+    "version": "0.1.0",
+    "name": "家庭用电",
+    "source": {
+      "provider": "ha.state",
+      "binding": "power_w"
+    },
+    "refreshSeconds": 60,
+    "maxAgeSeconds": 180,
+    "display": {
+      "template": "PWR {value}W",
+      "color": "#55DD66",
+      "decimals": 0
+    }
+  },
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "ha-temperature",
+    "version": "0.1.0",
+    "name": "HA 室内温度",
+    "source": {
+      "provider": "ha.state",
+      "binding": "indoor_c"
+    },
+    "refreshSeconds": 60,
+    "maxAgeSeconds": 180,
+    "display": {
+      "template": "IN {value}C",
+      "color": "#56CFFF",
+      "decimals": 1
+    }
+  },
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "ha-entity",
+    "version": "0.1.0",
+    "name": "Home Assistant 实体",
+    "source": {
+      "provider": "ha.state",
+      "binding": "entity"
+    },
+    "refreshSeconds": 60,
+    "maxAgeSeconds": 180,
+    "display": {
+      "template": "{value}",
+      "color": "#43E38A"
+    }
+  },
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "weather",
+    "version": "0.1.0",
+    "name": "HA 天气",
+    "source": {
+      "provider": "ha.state",
+      "binding": "weather"
+    },
+    "refreshSeconds": 300,
+    "maxAgeSeconds": 900,
+    "display": {
+      "template": "{value}C",
+      "color": "#FFD166",
+      "decimals": 1
+    }
+  },
+  {
+    "apiVersion": "awtrixcentre/v0.1",
+    "id": "btc-usd",
+    "version": "0.1.0",
+    "name": "比特币美元价格",
+    "source": {
+      "provider": "http.json",
+      "binding": "bitcoin_usd",
+      "pointer": "/bitcoin/usd"
+    },
+    "refreshSeconds": 120,
+    "maxAgeSeconds": 360,
+    "display": {
+      "template": "BTC ${value}",
+      "color": "#F7931A",
+      "decimals": 0
+    }
+  }
+]
