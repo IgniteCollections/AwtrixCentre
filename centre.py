@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import coins, entity, controls, registry, sounds, stocks, ticker, weather
+from marketplace import coins, discovery, entity, controls, registry, sounds, stocks, ticker, weather
 
 NAV = threading.Lock()
 PENDING = {}
@@ -216,6 +216,8 @@ def validate(card, cfg=None):
             raise ValueError('请选择 weather 实体')
     if is_entity:
         entity.validate(card)
+        if not isinstance(card.get('unit',''),str) or not re.fullmatch(r'[ -~]{0,12}',card.get('unit','')):
+            raise ValueError('单位最多 12 个英文字符或符号')
     tpl = card.get('template',plugin['display']['template'])
     if len(tpl)>64 or not re.fullmatch(r'[^{}]*\{value\}[^{}]*',tpl):
         raise ValueError('模板中需要一个 {value}')
@@ -260,6 +262,8 @@ def render(cfg, card, cache):
     value=format_value(value,card.get('decimals',style.get('decimals')))
     extra = {}
     value=card.get('aliases',{}).get(value,value)
+    if card['plugin']=='ha-entity':
+        value += card.get('unit','')
     text=card.get('template',style['template']).replace('{value}',value)
     if card['plugin']=='weather':
         condition=select(state,'').lower()
@@ -272,6 +276,8 @@ def render(cfg, card, cache):
     if card['plugin']=='ha-entity':
         color=card.get('color',color)
         name=entity.icon_name(card,state)
+        if card.get('icon','auto')=='auto' and 'unit' in card:
+            name=discovery.suggest(state,card.get('path',''))['icon']
         if name!='none':
             frames=entity.frames(name,text,color)
             if frames:
@@ -667,13 +673,32 @@ def api(action,data):
             raise ValueError('未连接 AWTRIX 2 屏幕')
         save(cfg,new)
         STATUS['online']=True
+    elif action=='directory':
+        try:
+            rows=discovery.directory(lambda query: request(cfg['ha']+'/api/template',
+                                      {'template':query},token=token(cfg)))
+            return dict(rows=rows, grouped=True)
+        except (OSError,ValueError,TypeError):
+            return dict(rows=api('entities',{}), grouped=False)
     elif action=='entities':
         return [{'id':s['entity_id'],'name':s['attributes'].get('friendly_name','')}
                 for s in ha(cfg,'states',12582912)]
     elif action=='fields':
         if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',data['entity']):
             raise ValueError('请先选择实体')
-        return list(fields(ha(cfg,'states/'+data['entity'])['attributes']))[:1500]
+        state=ha(cfg,'states/'+data['entity'])
+        paths=list(fields(state['attributes']))[:1500]
+        if data.get('suggest'):
+            attrs=state['attributes']
+            if (state['entity_id'].startswith(('climate.', 'water_heater.'))
+                    and not attrs.get('temperature_unit')):
+                try:
+                    temp=ha(cfg,'config')['unit_system']['temperature']
+                    state=dict(state,attributes=dict(attrs,temperature_unit=temp))
+                except (OSError,ValueError,KeyError,TypeError):
+                    pass  # Keep the field selectable without guessing a unit.
+            return dict(paths=paths, styles={p:discovery.suggest(state,p) for p in ['', *paths]})
+        return paths
     elif action=='cards':
         cards=[validate(c,cfg) for c in data['cards']]
         if len(cards)>40 or len({c['id'] for c in cards})!=len(cards):

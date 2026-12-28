@@ -123,3 +123,10 @@ summary{font-weight:600;cursor:pointer}
 #quickCoins{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 #quickCoins button{font-size:13px;padding:5px 9px;border-color:#c5d0c8;color:#126339}
 #quickCoins button:disabled{color:#536158;background:#edf1ee;opacity:1}
+.haPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.haPair label,#haFormat label{min-width:0;margin:0}
+#haBrowse select{width:100%;text-overflow:ellipsis}
+#haBrowse small,#styleNote{display:block;margin-top:6px;overflow-wrap:anywhere}
+#haFormat .haHead{align-items:end}
+#haFormat button,#syncHA{flex:none;padding:9px 12px;font-size:14px}
+@media(max-width:520px){.haPair{grid-template-columns:minmax(0,1fr)}}
