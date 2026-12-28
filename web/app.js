@@ -182,9 +182,6 @@ $('show').onclick=async()=>{
   catch(e){fail(e)}finally{$('show').disabled=offline}
 }
 function isMarket(id){return id==='stocks'||id==='btc-usd'}
-function tickers(){
-  return $('symbols').value.toUpperCase().split(/[\s,，;；、]+/).filter(Boolean)
-}
 function paintChange(el,quote){
   const up=quote.change.startsWith('+')
   if(!up&&!quote.change.startsWith('-'))return
@@ -198,34 +195,6 @@ function paintChange(el,quote){
     el.className=up===redUp?'loss':'gain'
   }
 }
-function drawQuotes(){
-  $('colors').hidden=$('palette').value!=='custom'
-
-  const list=$('quotes')
-  list.replaceChildren()
-  if(!isMarket($('plugin').value))return
-  const coins=$('plugin').value==='btc-usd'
-  const selected=tickers()
-  for(const b of $('quickCoins').children)b.disabled=selected.includes(b.dataset.symbol)
-  for(const ticker of [...new Set(tickers())].slice(0,20)){
-    const q=(coins?state.coinQuotes:state.quotes)?.[ticker]
-    const row=node('div','quote','')
-    row.append(node('b','',ticker))
-    if(q?.price && q.until*1000>Date.now()){
-      const time=new Date(q.asOf*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
-      const delta=node('b','',q.change)
-      paintChange(delta,q)
-      const fetched=new Date(q.updated*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
-      const age=Date.now()-q.asOf*1000
-      row.append(node('span','',q.currency+' '+q.price),delta,
-        node('small','',q.source+(coins?' · 24h':'')+(q.asOf?' · 报价 '+time:'')+' · 抓取 '+fetched+(!coins&&age>86400000?' · 非当日报价':'')))
-    }else{
-      row.append(node('small','emptyQuote',q?.error||'保存后获取报价'))
-    }
-    list.append(row)
-  }
-}
-for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQuotes
 function choices(){
   const type=$('plugin').value
   $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||isMarket(type)
@@ -233,10 +202,8 @@ function choices(){
   ruleUI();actionUI()
   const coins=type==='btc-usd'
   $('stockFields').hidden=!isMarket(type)
-  $('symbols').required=isMarket(type)
-  $('symbolLabel').textContent=coins?'币种代码':'股票代码'
-  $('symbols').placeholder=coins?'BTC, ETH, SOL':'AAPL, BHP.AX, 600519.SH'
-  $('stockHelp').hidden=$('stockTime').hidden=coins
+  $('stockTime').hidden=coins
+  if(isMarket(type))watchEntry()
   $('coinHelp').hidden=$('coinTime').hidden=!coins
   $('palette').options[0].hidden=$('palette').options[0].disabled=coins
   $('textNote').hidden=isMarket(type)
@@ -300,13 +267,15 @@ function edit(card,initial){
   $('palette').value=card?.palette||($('plugin').value==='btc-usd'?'green-up':'market')
   $('upColor').value=card?.upColor||'#20ff68'
   $('downColor').value=card?.downColor||'#ff4040'
-  $('symbols').value=card?.symbols?.join(', ')||($('plugin').value==='btc-usd'?'BTC':'AAPL')
+  resetWatch(card?.symbols)
   $('coinDecimals').value=card?.decimals??''
   $('template').value=card?.template||plugin.display.template
   $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
   $('aliases').value=Object.entries(card?.aliases||{}).map(([a,b])=>a+'='+b).join('\n')
   choices();paths(card?.path)
   $('editor').showModal()
+  $('editor').scrollTop=0
+  $('quotes').scrollTop=0
   loadEntities()
 }
 async function loadEntities(){
@@ -338,7 +307,7 @@ $('entity').onchange=()=>{if(isEntity())locate();paths('',true)}
 $('plugin').onchange=()=>{
   const plugin=state.installed[$('plugin').value]
   $('name').value=plugin.name.slice(0,40)
-  $('symbols').value=plugin.id==='btc-usd'?'BTC':'AAPL'
+  resetWatch()
   $('palette').value=plugin.id==='btc-usd'?'green-up':'market'
   $('coinDecimals').value=''
   $('template').value=plugin.display.template
@@ -366,7 +335,8 @@ $('card').onsubmit=async e=>{
   }
   if(isMarket(plugin)){
     if(plugin==='btc-usd')card.decimals=$('coinDecimals').value===''?null:Number($('coinDecimals').value)
-    card.symbols=tickers()
+    if(!await readyWatch()||!$('editor').open)return
+    card.symbols=[...watch.items]
     card.palette=$('palette').value
     if(card.palette==='custom'){
       card.upColor=$('upColor').value
@@ -537,17 +507,6 @@ function actionUI(){
 }
 $('push').onchange=ruleUI
 $('middle').onchange=actionUI
-
-for(const symbol of ['BTC','ETH','SOL','XRP','DOGE','LTC']){
-  const btn=node('button','', '+ '+symbol)
-  btn.type='button'
-  btn.dataset.symbol=symbol
-  btn.onclick=()=>{
-    $('symbols').value=[...new Set([...tickers(),symbol])].join(', ')
-    drawQuotes()
-  }
-  $('quickCoins').append(btn)
-}
 
 let directoryRev=0, styles={}, lastSuggestedName=''
 const isEntity=()=>$('plugin').value==='ha-entity'

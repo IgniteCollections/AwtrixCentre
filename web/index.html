@@ -76,11 +76,20 @@
 <label>插件<select id="plugin"><option value="ha-entity">HomeAssistant助手</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
 <label>显示名称<input id="name" required maxlength="40"></label>
 <div id="stockFields" hidden>
-<label><span id="symbolLabel">股票代码</span><textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
-<small id="stockHelp">美股 AAPL · 澳股 BHP.AX · A 股 600519.SH、000001.SZ、920001.BJ。用逗号或换行分隔，最多 20 只。</small>
+<div id="watch">
+<div class="watchHead"><label for="symbols" id="symbolLabel">添加股票</label><button type="button" id="stopEdit" hidden>取消修改</button></div>
+<div class="addLine">
+<select id="venue" aria-label="股票市场"><option value="auto">自动识别</option><option value="US">美股</option><option value="AU">澳股</option><option value="CN">A 股</option></select>
+<input id="symbols" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="entryHelp">
+<button type="button" id="appendSymbol" class="dark">添加</button>
+</div>
+<small id="entryHelp"></small>
+<div id="fastSymbols" role="group" aria-label="快捷添加"></div>
+<div class="watchNote"><span id="symbolNotice" role="status"></span><button type="button" id="undoSymbol" hidden>撤销删除</button></div>
+</div>
+<div class="watchHead"><b>轮播顺序</b><span id="symbolCount"></span></div>
+<ol id="quotes" aria-label="已选代码"></ol>
 <div id="coinHelp" hidden>
-<div id="quickCoins" aria-label="快捷添加币种"></div>
-<small>填写币种代码，逗号或换行分隔，最多 20 种。仅支持有美元现货报价的币种。</small>
 <label>价格小数位<select id="coinDecimals"><option value="">自动 · 按币价调整</option>
 <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
 </div>
@@ -94,7 +103,7 @@
 <label>上涨<input type="color" id="upColor" value="#20ff68"></label>
 <label>下跌<input type="color" id="downColor" value="#ff4040"></label>
 </div>
-<div id="quotes"></div>
+
 <small id="coinTime" hidden>按填写顺序轮播美元价格与过去 24 小时涨跌幅，每 2 分钟刷新。没有专属图标时显示币种代码。行情可能延迟。</small>
 <small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
@@ -163,5 +172,6 @@
 </form>
 </dialog>
 <script src="/app.js"></script>
+<script src="/watchlist.js"></script>
 <script src="/market.js"></script>
 </html>

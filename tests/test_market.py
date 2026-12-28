@@ -80,3 +80,19 @@ class Market(unittest.TestCase):
                 card = dict(plugin=item['id'])
                 self.assertEqual(c.render(c.CONFIG,card,{})['text'],'RH 59%')
                 fetch.assert_called_once_with('https://example.org/data')
+
+
+class Watchlist(unittest.TestCase):
+    def test_batch_normalization(self):
+        with patch.object(c, 'request', side_effect=AssertionError):
+            def parse(market,*items):
+                return c.api('symbols',dict(plugin='stocks',market=market,symbols=list(items)))
+            self.assertEqual(parse('auto','aapl','US:AAPL','asx:bhp','600519','BRK.B','???'),
+                             ['AAPL','AAPL','BHP.AX','600519.SH','BRK-B',None])
+            self.assertEqual(parse('AU','bhp','CBA.AX','US:AMD'),['BHP.AX','CBA.AX',None])
+            self.assertEqual(parse('CN','000001','920001','600519.SZ','BHP'),['000001.SZ','920001.BJ',None,None])
+            self.assertEqual(parse('US','BHP.AX','tsla'),[None,'TSLA'])
+            self.assertEqual(c.api('symbols',dict(plugin='btc-usd',symbols=['btc','eth','SOL','BTC/USD'])),
+                             ['BTC','ETH','SOL',None])
+            with self.assertRaises(ValueError):
+                parse('auto',*(['AAPL']*257))
