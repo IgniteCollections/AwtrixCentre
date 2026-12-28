@@ -71,23 +71,29 @@ class Stocks(unittest.TestCase):
 
 
 class FixedTicker(unittest.TestCase):
-    def test_left_side_unchanged_across_flip(self):
+    def test_left_side_unchanged_across_scroll(self):
         from marketplace import ticker
         for symbol,price,change in [('AAPL','345.67','+0.95%'),('BHP.AX','58.66','-10.10%'),
                                     ('600519.SH','1529.14','0.00%'),('BRK-A','725123.00','+1.25%'),
                                     ('000001.SZ','12.05','-0.10%')]:
             quote=dict(symbol=symbol,price=price,change=change)
             frames=list(ticker.frames(quote))
-            self.assertEqual(len(frames),5)
+            self.assertGreater(len(frames),20)
             left, split=ticker.symbol_pixels(symbol)
             for data, delay in frames:
                 self.assertEqual(len(data),256)
                 for y in range(8):
                     self.assertEqual(data[32*y:32*y+split],left[32*y:32*y+split])
-            self.assertNotEqual(frames[0][0],frames[-1][0])
+            for (a,_),(b,_) in zip(frames,frames[1:]):
+                for y in range(8):
+                    self.assertEqual(a[y*32+split+1:y*32+32], b[y*32+split:y*32+31])
+            self.assertEqual(sum(ms>=800 for _,ms in frames),4)
+            self.assertIn(ticker.WHITE,frames[0][0])
+            self.assertIn(ticker.RED if change.startswith('-') else ticker.GREEN
+                          if change.startswith('+') else ticker.WHITE,frames[-1][0])
             draw=ticker.commands(quote)['draw']
             self.assertEqual(draw[-1],{'type':'exit'})
-            self.assertEqual([d['type'] for d in draw[:-1]],['bmp','show','wait']*5)
+            self.assertEqual([d['type'] for d in draw[:-1]],['bmp','show','wait']*len(frames))
 
     def test_stock_uses_drawing_notification_once(self):
         item=dict(symbol='AAPL',price='345.67',change='+0.95%')

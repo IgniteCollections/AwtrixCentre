@@ -18,15 +18,16 @@ const dots=$('matrix').getContext('2d'),buf=document.createElement('canvas')
 buf.width=900;buf.height=10
 const ctx=buf.getContext('2d',{willReadFrequently:true})
 let lastText='',width=0,pixels,color,offset=0
-let flipTimer
+let stockTimer
 function stockPreview(result){
   if(lastText==='quote:'+result.text)return
-  clearTimeout(flipTimer)
+  clearTimeout(stockTimer)
   lastText='quote:'+result.text
   width=0
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const sequence=still?result.frames.filter(([,ms])=>ms>=800):result.frames
   function frame(index){
-    const [data,ms]=result.frames[index]
+    const [data,ms]=sequence[index]
     dots.clearRect(0,0,800,200)
     for(let i=0;i<256;i++){
       const v=data[i]
@@ -37,12 +38,12 @@ function stockPreview(result){
       dots.arc((i%32+.5)*25,(Math.floor(i/32)+.5)*25,9,0,Math.PI*2)
       dots.fill()
     }
-    flipTimer=setTimeout(()=>frame(still?(index===0?4:0):(index+1)%result.frames.length),ms)
+    stockTimer=setTimeout(()=>frame((index+1)%sequence.length),still?1800:ms)
   }
   frame(0)
 }
 function preview(text,ink){
-  clearTimeout(flipTimer)
+  clearTimeout(stockTimer)
   if(text+ink===lastText)return
   lastText=text+ink; color=ink; offset=0
   ctx.clearRect(0,0,900,10)
@@ -126,7 +127,16 @@ $('connect').onsubmit=async e=>{
 }
 $('show').onclick=async()=>{
   $('show').disabled=true
-  try{await api('show',{id:chosen});await refresh();$('error').textContent=state.results[chosen]?.frames?'已提交股票翻页':'已提交，等待当前应用结束'}
+  try{
+    await api('show',{id:chosen})
+    await refresh()
+    const stock=state.results[chosen]?.frames
+    if(stock){
+      lastText=''
+      stockPreview(state.results[chosen])
+    }
+    $('error').textContent=stock?'已提交股票滚动':'已提交，等待当前应用结束'
+  }
   catch(e){fail(e)}finally{$('show').disabled=false}
 }
 function tickers(){

@@ -11,3 +11,5 @@
 [AC-03 插件市场](changes/AC-03-implement-market/change.md) 支持安装、导入、配置和卸载。清单与投稿约定见[开发指南](../../plugins.md)。
 
 [AC-04 股票行情](changes/AC-04-implement-stocks/change.md) 复用市场和本地实例配置，增加美股、澳股与 A 股报价。
+
+[AC-05 股票横滚](changes/AC-05-fix-stock-scroll/change.md) 根据实机反馈改用等高数字，仅滚动代码右侧的数值。

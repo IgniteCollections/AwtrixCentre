@@ -1,0 +1,7 @@
+goal: 保持代码可见，逐位读出股价和涨跌幅
+viewport: [32, 8]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [轮播页, 点阵预览, 已有颜色]
+priority: [代码固定, 等高数字, 小数点, 正负号, 百分号]
+adaptations: 单列平移，减少动态效果时只切换停顿画面
+constraints: 保持完整精度，保持现有管理页布局
