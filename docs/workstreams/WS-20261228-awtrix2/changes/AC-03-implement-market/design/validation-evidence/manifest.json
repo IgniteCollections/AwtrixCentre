@@ -1,0 +1,11 @@
+{
+  "commit": "5ff320f28081f4dd9554661324c8f9833ddbc557",
+  "profile": "desktop-standard",
+  "journey": "AC-UI-02",
+  "version": 1,
+  "qaRun": "20261228-134056",
+  "screenshots": ["market.png","mobile.png"],
+  "steps": {"filter":"pass","install":"pass","bind":"pass","reload":"pass","submitToHost":"pass","cancel":"pass","uninstall":"pass","rejectScript":"pass","import":"pass","restore":"pass"},
+  "deviations": ["1536x1024 and 390x1330 for full market views","Multiple instances have a dedicated add action"],
+  "failures": []
+}
