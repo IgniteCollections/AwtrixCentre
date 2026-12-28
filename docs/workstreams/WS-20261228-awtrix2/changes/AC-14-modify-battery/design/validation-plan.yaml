@@ -1,0 +1,5 @@
+journey: AC-UI-13
+version: 1
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [双读数, 仅容量, 仅百分比, 保存重载, 手机检查]

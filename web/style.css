@@ -247,3 +247,6 @@ input,textarea,select{font-size:16px}
 #haBrowse{padding:10px}#iconGrid button{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
+#batteryPanel{margin-top:16px;padding:14px;background:#eef8f5;border:1px solid #c6e4da;border-radius:12px}
+#batteryPanel>label{margin:0}
+#iconGrid[inert] button[aria-pressed=false]{display:none}

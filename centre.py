@@ -228,8 +228,41 @@ def validate(card, cfg=None):
     return card
 
 
+def render_battery(cfg, card, cache, plugin):
+    mode = card['batteryMode']
+    values = []
+    sources = []
+    if mode != 'percent':
+        sources.append((card['entity'], 'kWh', 1))
+    if mode != 'capacity':
+        sources.append((card.get('socEntity') or card['entity'], '%', 0))
+    for key, unit, places in sources:
+        try:
+            if key not in cache:
+                cache[key] = ha(cfg, 'states/'+key)
+            state = cache[key]
+            raw = entity.number(select(state, ''))
+            if state['attributes'].get('unit_of_measurement') != unit:
+                raise ValueError('电池实体单位应为 '+unit)
+            if not 0 <= raw <= (100 if unit=='%' else 99999):
+                raise ValueError('电池读数超出范围')
+            values.append(format_value(str(raw),places)+unit)
+        except (OSError,KeyError,ValueError,TypeError):
+            if mode != 'both':
+                raise ValueError('请检查电池数据和单位 '+unit) from None
+    if not values:
+        raise ValueError('电池容量和百分比均不可用')
+    color = card.get('color',plugin['display']['color'])
+    now = int(time.time())
+    return dict(text='  '.join(values), color=color, source=card['entity'], icon='battery',
+                frames=list(entity.battery_frames(values,color)), updated=now,
+                until=now+plugin['maxAgeSeconds'], next=now+plugin['refreshSeconds'])
+
+
 def render(cfg, card, cache):
     plugin = installed(cfg)[card['plugin']]
+    if card['plugin']=='ha-entity' and card.get('batteryMode'):
+        return render_battery(cfg,card,cache,plugin)
     style = plugin['display']
     source = card.get('entity','')
     if card['plugin'] in MARKETS:

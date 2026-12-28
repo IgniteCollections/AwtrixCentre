@@ -157,3 +157,39 @@ class SmartDevice(unittest.TestCase):
             self.assertEqual(len(c.journal.Journal(path).recent()),200)
             self.assertLess(path.stat().st_size,17000)
             self.assertNotIn('PRIVATE',path.read_text())
+
+
+class Battery(unittest.TestCase):
+    def setUp(self):
+        self.card=dict(id='bat',name='Battery',plugin='ha-entity',entity='sensor.energy',
+                       enabled=True,icon='battery',socEntity='sensor.soc',batteryMode='both')
+        self.cache={'sensor.energy':dict(state='29.7',attributes={'unit_of_measurement':'kWh'}),
+                    'sensor.soc':dict(state='97',attributes={'unit_of_measurement':'%'})}
+
+    def test_battery_ticker(self):
+        for mode,text in [('both','29.7kWh  97%'),('capacity','29.7kWh'),('percent','97%')]:
+            result=c.render({},c.validate(dict(self.card,batteryMode=mode),{}),self.cache)
+            self.assertEqual(result['text'],text)
+            frames=result['frames']
+            self.assertGreater(len(frames),10)
+            self.assertGreaterEqual(frames[-1][1],1000)
+            for (a,_),(b,_) in zip(frames,frames[1:]):
+                for y in range(0,256,32):
+                    self.assertEqual(a[y:y+10],b[y:y+10])
+                    self.assertEqual(a[y+11:y+32],b[y+10:y+31])
+            self.assertEqual(len(c.ticker.commands(result)['draw']),len(frames)*3+1)
+
+    def test_battery_sources(self):
+        self.cache['sensor.energy']['state']='unavailable'
+        self.assertEqual(c.render({},self.card,self.cache)['text'],'97%')
+        self.cache['sensor.soc']['state']='101'
+        with self.assertRaises(ValueError):
+            c.render({},self.card,self.cache)
+        with self.assertRaises(ValueError):
+            c.validate(dict(self.card,socEntity='../secrets'),{})
+        with self.assertRaises(ValueError):
+            c.validate(dict(self.card,batteryMode='other'),{})
+        self.cache['sensor.soc']['state']='0'
+        with patch.object(c,'ha',side_effect=AssertionError):
+            self.assertEqual(c.render({},dict(self.card,batteryMode='percent'),
+                                     {'sensor.soc':self.cache['sensor.soc']})['text'],'0%')

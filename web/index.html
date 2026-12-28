@@ -98,6 +98,18 @@
 <small id="coinTime" hidden>按填写顺序轮播美元价格与过去 24 小时涨跌幅，每 2 分钟刷新。没有专属图标时显示币种代码。行情可能延迟。</small>
 <small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
+<div id="batteryPanel" hidden>
+<label>电池显示方式<select id="batteryMode">
+<option value="">普通实体</option>
+<option value="both">剩余容量 + 百分比</option>
+<option value="capacity">仅剩余容量</option>
+<option value="percent">仅百分比</option>
+</select></label>
+<div id="batteryOptions" hidden>
+<label id="socRow">电量百分比实体（%）<input list="socList" id="socEntity" autocomplete="off" placeholder="搜索百分比实体或输入 ID"><datalist id="socList"></datalist></label>
+<small id="batteryHint"></small>
+</div>
+</div>
 <div id="haBrowse" hidden>
 <div class="haHead"><b>选择设备</b><button type="button" id="syncHA">刷新目录</button></div>
 <div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
