@@ -122,9 +122,12 @@ async function refresh(){
       const stamp=state.status.pushCard===c.id?' · 上次推送 '+new Date(state.status.pushTime*1000).toLocaleTimeString():''
       pick.append(node('small','', '事件 · '+(labels[state.status.events]||'连接中')+stamp))
     }
-    if(c.plugin==='stocks'){
-      const missing=c.symbols.filter(k=>state.quotes[k]?.error)
-      pick.append(node('small','',c.symbols.length+' 只自选'+(missing.length?' · 暂无报价：'+missing.join('、'):'')))
+    if(isMarket(c.plugin)){
+      const coins=c.plugin==='btc-usd'
+      const keys=c.symbols||['BTC']
+      const quotes=coins?state.coinQuotes:state.quotes
+      const missing=keys.filter(k=>quotes[k]?.error)
+      pick.append(node('small','',keys.length+(coins?' 个币种 · 24 小时':' 只自选')+(missing.length?' · 暂无报价：'+missing.join('、'):'')))
     }
     pick.title='编辑插件'
     pick.onclick=()=>{chosen=c.id;selectCard();edit(c)}
@@ -166,6 +169,7 @@ $('show').onclick=async()=>{
   }
   catch(e){fail(e)}finally{$('show').disabled=offline}
 }
+function isMarket(id){return id==='stocks'||id==='btc-usd'}
 function tickers(){
   return $('symbols').value.toUpperCase().split(/[\s,，;；、]+/).filter(Boolean)
 }
@@ -187,9 +191,12 @@ function drawQuotes(){
 
   const list=$('quotes')
   list.replaceChildren()
-  if($('plugin').value!=='stocks')return
+  if(!isMarket($('plugin').value))return
+  const coins=$('plugin').value==='btc-usd'
+  const selected=tickers()
+  for(const b of $('quickCoins').children)b.disabled=selected.includes(b.dataset.symbol)
   for(const ticker of [...new Set(tickers())].slice(0,20)){
-    const q=state.quotes?.[ticker]
+    const q=(coins?state.coinQuotes:state.quotes)?.[ticker]
     const row=node('div','quote','')
     row.append(node('b','',ticker))
     if(q?.price && q.until*1000>Date.now()){
@@ -199,7 +206,7 @@ function drawQuotes(){
       const fetched=new Date(q.updated*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
       const age=Date.now()-q.asOf*1000
       row.append(node('span','',q.currency+' '+q.price),delta,
-        node('small','',q.source+' · 报价 '+time+' · 抓取 '+fetched+(age>86400000?' · 非当日报价':'')))
+        node('small','',q.source+(coins?' · 24h':'')+(q.asOf?' · 报价 '+time:'')+' · 抓取 '+fetched+(!coins&&age>86400000?' · 非当日报价':'')))
     }else{
       row.append(node('small','emptyQuote',q?.error||'保存后获取报价'))
     }
@@ -209,13 +216,18 @@ function drawQuotes(){
 for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQuotes
 function choices(){
   const type=$('plugin').value
-  $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||type==='stocks'
+  $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||isMarket(type)
   $('haFields').hidden=type!=='ha-entity'
   ruleUI();actionUI()
-  $('stockFields').hidden=type!=='stocks'
-  $('symbols').required=type==='stocks'
-  $('btcNote').hidden=type!=='btc-usd'
-  $('textNote').hidden=type==='stocks'||type==='btc-usd'
+  const coins=type==='btc-usd'
+  $('stockFields').hidden=!isMarket(type)
+  $('symbols').required=isMarket(type)
+  $('symbolLabel').textContent=coins?'币种代码':'股票代码'
+  $('symbols').placeholder=coins?'BTC, ETH, SOL':'AAPL, BHP.AX, 600519.SH'
+  $('stockHelp').hidden=$('stockTime').hidden=coins
+  $('coinHelp').hidden=$('coinTime').hidden=!coins
+  $('palette').options[0].hidden=$('palette').options[0].disabled=coins
+  $('textNote').hidden=isMarket(type)
   drawQuotes()
   $('entity').required=isHA(type)
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
@@ -254,10 +266,11 @@ function edit(card,initial){
   $('trigger').value=card?.trigger||''
   $('cooldown').value=card?.cooldown??60
   drawIcons(card?.icon||'auto')
-  $('palette').value=card?.palette||'market'
+  $('palette').value=card?.palette||($('plugin').value==='btc-usd'?'green-up':'market')
   $('upColor').value=card?.upColor||'#20ff68'
   $('downColor').value=card?.downColor||'#ff4040'
-  $('symbols').value=card?.symbols?.join(', ')||'AAPL'
+  $('symbols').value=card?.symbols?.join(', ')||($('plugin').value==='btc-usd'?'BTC':'AAPL')
+  $('coinDecimals').value=card?.decimals??''
   $('template').value=card?.template||plugin.display.template
   $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
   $('aliases').value=Object.entries(card?.aliases||{}).map(([a,b])=>a+'='+b).join('\n')
@@ -274,6 +287,9 @@ $('entity').onchange=()=>paths()
 $('plugin').onchange=()=>{
   const plugin=state.installed[$('plugin').value]
   $('name').value=plugin.name.slice(0,40)
+  $('symbols').value=plugin.id==='btc-usd'?'BTC':'AAPL'
+  $('palette').value=plugin.id==='btc-usd'?'green-up':'market'
+  $('coinDecimals').value=''
   $('template').value=plugin.display.template
   $('decimals').value=plugin.display.decimals??''
   $('aliases').value='';$('entity').value='';choices();paths();loadEntities()
@@ -295,7 +311,8 @@ $('card').onsubmit=async e=>{
     if(card.push!=='off')card.cooldown=Number($('cooldown').value)
     if(!$('trigger').disabled)card.trigger=$('trigger').value.trim()
   }
-  if(plugin==='stocks'){
+  if(isMarket(plugin)){
+    if(plugin==='btc-usd')card.decimals=$('coinDecimals').value===''?null:Number($('coinDecimals').value)
     card.symbols=tickers()
     card.palette=$('palette').value
     if(card.palette==='custom'){
@@ -325,7 +342,7 @@ function hardwareUI(){
   $('keys').hidden=$('physical').hidden=offline
   $('playTrack').disabled=offline
   const last=state.cards.find(c=>c.id===state.status.last)
-  document.querySelector('[data-key=middle]').textContent='中键 · '+({next:'下一只',refresh:'刷新',toggle:'切换',turn_on:'打开',turn_off:'关闭'}[last?.middle]||'重播')
+  document.querySelector('[data-key=middle]').textContent='中键 · '+({next:last?.plugin==='btc-usd'?'下一币种':'下一只',refresh:'刷新',toggle:'切换',turn_on:'打开',turn_off:'关闭'}[last?.middle]||'重播')
   const status={listening:'已订阅',connecting:'连接中',retry:'等待重连',off:'未启用'}
   $('keyStatus').textContent=state.buttons?(status[state.status.buttons]||'连接中'):'未启用'
   $('bind').textContent=state.buttons?'关闭实体按键':'启用实体按键'
@@ -447,7 +464,8 @@ function actionUI(){
   const allowed=['repeat']
   if(ha)allowed.push('refresh')
   if(ha&&/^(light|switch|input_boolean|fan)\./.test($('entity').value))allowed.push('toggle','turn_on','turn_off')
-  if($('plugin').value==='stocks')allowed.push('next')
+  $('middle').options[1].textContent=$('plugin').value==='btc-usd'?'下一币种':'下一只股票'
+  if(isMarket($('plugin').value))allowed.push('next')
   for(const item of $('middle').options)item.hidden=item.disabled=!allowed.includes(item.value)
   if(!allowed.includes($('middle').value))$('middle').value='repeat'
   $('actionHelp').hidden=!['toggle','turn_on','turn_off'].includes($('middle').value)
@@ -457,3 +475,14 @@ function actionUI(){
 }
 $('push').onchange=ruleUI
 $('middle').onchange=actionUI
+
+for(const symbol of ['BTC','ETH','SOL','XRP','DOGE','LTC']){
+  const btn=node('button','', '+ '+symbol)
+  btn.type='button'
+  btn.dataset.symbol=symbol
+  btn.onclick=()=>{
+    $('symbols').value=[...new Set([...tickers(),symbol])].join(', ')
+    drawQuotes()
+  }
+  $('quickCoins').append(btn)
+}

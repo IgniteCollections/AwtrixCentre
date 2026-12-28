@@ -84,36 +84,37 @@ def change_ink(item):
     return RED if red_up == (sign == '+') else GREEN
 
 
-def bitcoin_frames(value):
-    """Orange, stationary seven-column Bitcoin mark and a 24-column USD strip."""
-    if len(value)>18 or not value.replace('.', '', 1).isdigit() or not value.isascii():
-        raise ValueError('比特币价格格式无效')
-    orange = rgb565('#F7931A')
-    mark = (0x14,0x7e,0x21,0x3e,0x21,0x21,0x7e,0x14)
-    base = [0]*(W*H)
-    for y,row in enumerate(mark):
+# One seven-column mask per row. The eighth column stays dark.
+COIN_MARKS = {
+    'BTC': ('#F7931A', (0x14,0x7e,0x21,0x3e,0x21,0x21,0x7e,0x14)),
+    'ETH': ('#91ADFF', (8,28,62,127,28,99,54,8)),
+    'SOL': ('#29F5B0', (63,126,0,126,63,0,63,126)),
+    'DOGE': ('#F3C747', (124,34,33,121,33,34,124,0)),
+    'XRP': ('#C9EAFF', (65,34,20,8,8,20,34,65)),
+    'LTC': ('#72B5FF', (8,8,18,28,48,32,63,0)),
+}
+
+
+def coin_pixels(symbol):
+    if symbol not in COIN_MARKS:
+        return symbol_pixels(symbol)
+    color,rows=COIN_MARKS[symbol]
+    base=[0]*(W*H)
+    for y,row in enumerate(rows):
+        ink=rgb565(color)
+        if symbol=='SOL':
+            ink=rgb565(('#29F5B0','#47C9FF','#BC69FF')[y//3])
+        if symbol=='ETH' and y>=4:
+            ink=rgb565('#5764FF')
         for x in range(7):
             if row & (64>>x):
-                base[y*W+x] = orange
-
-    start = 8
-    width = W-start
-    columns = strip(value, WHITE)
-    # Bring in the leading digit from the right. Five whole digits fit exactly.
-    first = min(0,(len(columns)-width)//2)
-    last = max(first,len(columns)-width)
-    for offset in range(4-width,last+1):
-        buf = base.copy()
-        for x in range(width):
-            i = offset+x
-            if 0<=i<len(columns):
-                buf[start+x::W] = columns[i]
-        hold = 2400 if first==last else 1200
-        yield buf, (hold if offset in (first,last) else 110)
+                base[y*W+x]=ink
+    return base,8
 
 
 def frames(item):
-    left, start = symbol_pixels(item['symbol'])
+    crypto = item.get('crypto',False)
+    left, start = (coin_pixels if crypto else symbol_pixels)(item['symbol'])
     width = W - start
     delta = item['change']
     ink = change_ink(item)
@@ -124,11 +125,19 @@ def frames(item):
     columns = price + [[0]*H]*(second-len(price)) + change
     end = second + max(0, len(change)-width)
     stops = {0, max(0, len(price)-width), second, end}
-    for offset in range(end+1):
+    if crypto:
+        # Lead with the price, then slide into the signed 24 h change.
+        stops = {max(0,len(price)-width),second,end}
+        if len(price)>width:
+            stops.add(0)
+    for offset in range(4-width if crypto else 0,end+1):
         buf = left.copy()
-        for x, column in enumerate(columns[offset:offset+width], start):
+        for x, column in enumerate(columns[max(0,offset):offset+width], start+max(0,-offset)):
             buf[x::W] = column
-        yield buf, (850 if offset in stops else 110)
+        hold = 850
+        if crypto:
+            hold = 1800 if (len(price) if offset<second else len(change))<=width else 1000
+        yield buf, (hold if offset in stops else 110)
 
 
 def commands(item):

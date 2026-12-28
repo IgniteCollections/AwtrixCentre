@@ -1,0 +1,4 @@
+journey: AC-UI-10
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [打开原 BTC 卡片, 添加 ETH 和 SOL, 自定义颜色与中键, 保存重载, 依次查看三币预览, 窄屏检查, 恢复 BTC]

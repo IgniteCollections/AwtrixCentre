@@ -1,0 +1,10 @@
+{
+  "journey":"AC-UI-10",
+  "ticket":"PER-767",
+  "providerRun":"20261228-153057",
+  "testRun":"20261228-153746",
+  "browserRun":"20261228-153900",
+  "screenshots":["coins.png","mobile.png","BTC.png","ETH.png","SOL.png","change.png"],
+  "hardwareRun":"20261228-153852",
+  "matchedFrames":{"BTC":55,"ETH":63,"SOL":55}
+}

@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import entity, controls, registry, sounds, stocks, ticker, weather
+from marketplace import coins, entity, controls, registry, sounds, stocks, ticker, weather
 
 NAV = threading.Lock()
 PENDING = {}
@@ -29,6 +29,8 @@ PUSHED = {}
 HOLD_UNTIL = 0
 
 QUOTES = {}
+COINS = {}
+MARKETS = ('stocks', coins.ID)
 
 CATALOG = registry.collection(json.loads((registry.ROOT/'catalog.json').read_text()))
 PLUGINS = {key: CATALOG[key] for key in registry.BUILTINS}
@@ -37,7 +39,10 @@ HTTP_SOURCES = json.loads(os.getenv('AC_HTTP_SOURCES','{}'))
 
 def installed(cfg):
     # Legacy installations have no registry. An empty registry is intentional.
-    return cfg.get('installed', PLUGINS)
+    items=cfg.get('installed',PLUGINS)
+    if coins.ID in items:
+        return {**items,coins.ID:PLUGINS[coins.ID]}
+    return items
 
 
 def catalog(cfg):
@@ -178,20 +183,6 @@ def format_value(value, decimals):
         raise ValueError('需要数值，请改用原文模式') from None
 
 
-def price():
-    for url, path in [
-        ('https://api.coinbase.com/v2/prices/BTC-USD/spot','/data/amount'),
-        ('https://api.kraken.com/0/public/Ticker?pair=XBTUSD','/result/XXBTZUSD/c/0'),
-        ('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd','/bitcoin/usd')]:
-        try:
-            value = str(pointer(json.loads(request(url)),path))
-            if Decimal(value).is_finite() and Decimal(value) >= 0:
-                return value, urlsplit(url).hostname
-        except (OSError, ValueError, KeyError, IndexError, InvalidOperation, TypeError):
-            continue
-    raise ValueError('行情源暂不可用')
-
-
 def validate(card, cfg=None):
     plugin = installed(CONFIG if cfg is None else cfg).get(card['plugin'])
     registry.require(plugin, '请先从市场安装该插件')
@@ -202,15 +193,21 @@ def validate(card, cfg=None):
     is_entity = card['plugin']=='ha-entity'
     modes = ('manual','always','event') if is_entity else ('manual','always')
     registry.require(card.get('soundWhen','manual') in modes, '请选择音效触发方式')
-    actions = ('repeat','next') if card['plugin']=='stocks' else ('repeat',)
+    actions = ('repeat','next') if card['plugin'] in MARKETS else ('repeat',)
     registry.require(is_entity or card.get('middle','repeat') in actions, '不支持该按键动作')
     registry.require(type(card.get('enabled')) is bool,'配置格式错误')
-    if card['plugin']=='stocks':
+    if card['plugin'] in MARKETS:
         options = stocks.palette(card)
         if options['palette']=='custom':
             pair = [ticker.rgb565(options[k]) for k in ('upColor','downColor')]
             if 0 in pair or pair[0]==pair[1]:
                 raise ValueError('请选两种不同且在点阵上可见的颜色')
+        if card['plugin']==coins.ID:
+            registry.require(card.get('decimals') is None or (type(card['decimals']) is int and
+                             0<=card['decimals']<=8), '小数位应在 0 到 8 之间')
+            if options['palette']=='market':
+                options['palette']='green-up'
+            return dict(card,symbols=coins.symbols(card.get('symbols',['BTC'])),**options)
         return dict(card,symbols=stocks.symbols(card.get('symbols')),**options)
     if plugin['source']['provider']=='ha.state':
         if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',card['entity']):
@@ -233,11 +230,9 @@ def render(cfg, card, cache):
     plugin = installed(cfg)[card['plugin']]
     style = plugin['display']
     source = card.get('entity','')
-    if card['plugin']=='btc-usd':
-        if 'btc' not in cache:
-            cache['btc']=price()
-        value,source = cache['btc']
-    elif plugin['source']['provider']=='http.json':
+    if card['plugin'] in MARKETS:
+        return market_result(cfg,card)
+    if plugin['source']['provider']=='http.json':
         src=plugin['source']
         binding=src['binding']
         url=HTTP_SOURCES.get(binding,'')
@@ -264,8 +259,6 @@ def render(cfg, card, cache):
             value=select(state,card.get('path',''))
     value=format_value(value,card.get('decimals',style.get('decimals')))
     extra = {}
-    if card['plugin']=='btc-usd':
-        extra.update(amount=value,frames=list(ticker.bitcoin_frames(value)))
     value=card.get('aliases',{}).get(value,value)
     text=card.get('template',style['template']).replace('{value}',value)
     if card['plugin']=='weather':
@@ -331,70 +324,85 @@ def send(cfg,card,result,manual=False,pushed=False):
         mode=card.get('soundWhen','manual')
         if card.get('sound') and (mode=='always' or (manual and mode=='manual') or (pushed and mode=='event')):
             outgoing=dict(result,soundfile=card['sound'])
-        if card['plugin'] in ('stocks','weather') or result.get('frames'):
+        if card['plugin'] in MARKETS or card['plugin']=='weather' or result.get('frames'):
             show_bitmap(cfg,outgoing)
-            if card['plugin']=='stocks':
+            if card['plugin'] in MARKETS:
                 RESULTS[card['id']]=result
         else:
             notify(cfg,outgoing)
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
 
 
-def stock_result(cfg, card):
-    """Advance only after an acknowledged send; skip failed or expired symbols."""
-    plugin = installed(cfg)['stocks']
-    keys = card['symbols']
+def symbols_for(card):
+    return card.get('symbols',['BTC']) if card['plugin']==coins.ID else card['symbols']
+
+
+def quotes_for(kind):
+    return COINS if kind==coins.ID else QUOTES
+
+
+def market_result(cfg,card,replay=False):
+    """Only acknowledged sends advance the per-card cursor. Keep stock and coin symbols separate."""
+    kind=card['plugin']
+    plugin=installed(cfg)[kind]
+    keys=symbols_for(card)
     with LOCK:
-        last = RESULTS.get(card['id'],{}).get('symbol')
-        start = keys.index(last) + 1 if last in keys else 0
+        last=RESULTS.get(card['id'],{}).get('symbol')
+        start=keys.index(last)+(0 if replay else 1) if last in keys else 0
         for key in keys[start:]+keys[:start]:
-            item = QUOTES.get(key,{})
-            if fresh(item,time.time()):
-                text = plugin['display']['template'].replace('{value}',pointer(item,plugin['source']['pointer']))
-                return dict(item,text=text,color=plugin['display']['color'],**stocks.palette(card))
-    return {'error':'等待可用报价，请查看自选股详情'}
+            item=quotes_for(kind).get(key,{})
+            if not fresh(item,time.time()):
+                continue
+            style=plugin['display']
+            result=dict(item,color=style['color'],**stocks.palette(card))
+            if kind==coins.ID:
+                amount=coins.format_price(key,item['raw'],card.get('decimals'))
+                result.update(price=amount,text=f"{key} ${amount}  24h {item['change']}")
+            else:
+                result['text']=style['template'].replace('{value}',pointer(item,plugin['source']['pointer']))
+            return result
+    return {'error':'等待可用报价，请查看自选列表'}
 
 
-def watchlist(cfg):
+def watchlist(cfg,kind='stocks'):
     return list(dict.fromkeys(symbol for c in cfg['cards']
-                              if c['enabled'] and c['plugin']=='stocks' for symbol in c['symbols']))
+                              if c['enabled'] and c['plugin']==kind for symbol in symbols_for(c)))
 
 
-def refresh_stocks():
-    # One request at a time, independent of Host scheduling and other data sources.
+def refresh_market(kind):
+    quotes=quotes_for(kind)
+    provider=coins if kind==coins.ID else stocks
     while True:
         time.sleep(1)
         with LOCK:
-            cfg = CONFIG
-            keys = watchlist(cfg)
-            for key in list(QUOTES):
+            cfg=CONFIG
+            keys=watchlist(cfg,kind)
+            for key in list(quotes):
                 if key not in keys:
-                    del QUOTES[key]
-            key = next((k for k in keys if QUOTES.get(k,{}).get('next',0)<=time.time()),None)
+                    del quotes[key]
+            key=next((k for k in keys if quotes.get(k,{}).get('next',0)<=time.time()),None)
         if key is None:
             continue
-        plugin = installed(cfg)['stocks']
+        plugin=installed(cfg)[kind]
         try:
-            item = stocks.fetch(key,request)
+            item=provider.fetch(key,request)
         except Exception as exc:
-            item = {'error':str(exc) if type(exc) is ValueError else '行情源暂不可用'}
-        now = time.time()
+            item={'error':str(exc) if type(exc) is ValueError else '行情源暂不可用'}
+        now=time.time()
+        until=now+plugin['maxAgeSeconds']
+        if item.get('asOf'):
+            until=min(until,item['asOf']+(360 if kind==coins.ID else 7*86400))
         with LOCK:
-            if key in watchlist(CONFIG):
-                QUOTES[key] = dict(item,updated=int(now),until=min(now+plugin['maxAgeSeconds'],item.get('asOf',now)+7*86400),
-                                   next=now+plugin['refreshSeconds'])
+            if key in watchlist(CONFIG,kind):
+                quotes[key]=dict(item,updated=int(now),until=until,next=now+plugin['refreshSeconds'])
 
 
 def activate(cfg,card,replay=False):
     global HOLD_UNTIL
     with NAV:
         result=RESULTS.get(card['id'],{})
-        if card['plugin']=='stocks':
-            previous=QUOTES.get(result.get('symbol'),{})
-            if replay and card.get('middle','repeat')=='repeat' and fresh(previous,time.time()):
-                result=dict(previous,**stocks.palette(card))
-            else:
-                result=stock_result(cfg,card)
+        if card['plugin'] in MARKETS:
+            result=market_result(cfg,card,replay and card.get('middle','repeat')=='repeat')
             if not fresh(result,time.time()):
                 raise ValueError(result['error'])
         elif card['plugin']=='ha-entity' and replay and card.get('middle','repeat')!='repeat':
@@ -547,7 +555,7 @@ def cycle():
         cards=[c for c in cfg['cards'] if c['enabled']]
         cache={}
         for card in cards:
-            if card['plugin']=='stocks':
+            if card['plugin'] in MARKETS:
                 continue
             key=card['id']
             if RESULTS.get(key,{}).get('next',0)>time.time():
@@ -574,13 +582,14 @@ def cycle():
         slots = []
         for c in cards:
             count = 1
-            if c['plugin']=='stocks':
-                count = sum(fresh(QUOTES.get(k,{}),time.time()) for k in c['symbols'])
+            if c['plugin'] in MARKETS:
+                quotes=quotes_for(c['plugin'])
+                count=sum(fresh(quotes.get(k,{}),time.time()) for k in symbols_for(c))
             slots.extend([c]*count)
         for _ in slots:
             card=slots[index%len(slots)]
             index+=1
-            result=stock_result(cfg,card) if card['plugin']=='stocks' else RESULTS.get(card['id'],{})
+            result=market_result(cfg,card) if card['plugin'] in MARKETS else RESULTS.get(card['id'],{})
             if fresh(result,time.time()):
                 try:
                     with NAV:
@@ -635,18 +644,14 @@ def api(action,data):
             cfg=CONFIG
             results=dict(RESULTS)
             for card in cfg['cards']:
-                if card['enabled'] and card['plugin']=='stocks':
+                if card['enabled'] and card['plugin'] in MARKETS:
                     key=card['id']
-                    last=results.get(key,{}).get('symbol')
-                    latest=QUOTES.get(last,{})
-                    if last in card['symbols'] and fresh(latest,time.time()):
-                        results[key]=dict(latest,color=installed(cfg)['stocks']['display']['color'],**stocks.palette(card))
-                    else:
-                        results[key]=stock_result(cfg,card)
+                    results[key]=market_result(cfg,card,replay=True)
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
             return dict(icons=entity.PREVIEW,buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
-                        sounds=sounds.catalog(DATA),quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
+                        sounds=sounds.catalog(DATA),coinQuotes={k:COINS.get(k,{}) for k in watchlist(cfg,coins.ID)},
+                        quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
     if action=='connect':
         new=dict(cfg,host=origin(data['host']),ha=origin(data['ha']),interval=int(data['interval']))
@@ -675,6 +680,8 @@ def api(action,data):
             raise ValueError('最多 40 项，标识不可重复')
         all_symbols={k for c in cards if c['plugin']=='stocks' for k in c['symbols']}
         registry.require(len(all_symbols)<=stocks.LIMIT, '所有自选组合计最多 20 只股票')
+        coin_symbols={k for c in cards if c['plugin']==coins.ID for k in c['symbols']}
+        registry.require(len(coin_symbols)<=coins.LIMIT, '所有自选组合计最多 20 个币种')
         save(cfg,dict(cfg,cards=cards))
     elif action=='show':
         card=next(c for c in cfg['cards'] if c['id']==data['id'])
@@ -768,6 +775,7 @@ if __name__=='__main__':
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
     threading.Thread(target=listen_ha,daemon=True).start()
     threading.Thread(target=listen_buttons,daemon=True).start()
-    threading.Thread(target=refresh_stocks,daemon=True).start()
+    for kind in MARKETS:
+        threading.Thread(target=refresh_market,args=(kind,),daemon=True).start()
     threading.Thread(target=cycle,daemon=True).start()
     server.serve_forever()
