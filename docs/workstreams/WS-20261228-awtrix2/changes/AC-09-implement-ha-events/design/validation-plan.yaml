@@ -1,0 +1,4 @@
+journey: AC-UI-08
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [编辑实体, 选择图标和颜色, 设置越界提醒, 选择声音与中键, 保存并重载, 检查移动端, 更换实体后动作重置]

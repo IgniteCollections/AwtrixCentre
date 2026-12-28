@@ -37,7 +37,7 @@ function previewRGB(v){
 }
 let bitmapTimer
 function bitmapPreview(result){
-  const key=JSON.stringify([result.text,result.palette,result.upColor,result.downColor])
+  const key=JSON.stringify([result.text,result.color,result.icon,result.palette,result.upColor,result.downColor])
   if(lastText===key)return
   clearTimeout(bitmapTimer)
   lastText=key
@@ -109,7 +109,7 @@ async function refresh(){
   if(changed) window.dispatchEvent(new Event('registrychange'))
   $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
   $('online').className=state.status.online?'ok':''
-  $('error').textContent=state.status.error||''
+  $('error').textContent=state.status.error||state.status.pushError||''
   selectCard()
   $('list').replaceChildren()
   if(!state.cards.length)$('list').textContent='保存连接后，添加第一个插件。'
@@ -117,6 +117,11 @@ async function refresh(){
     const r=state.results[c.id],row=node('div','row'+(c.id===chosen?' active':''),'')
     const pick=node('button','choose',c.name)
     pick.append(node('small','',!c.enabled?'已暂停':r?.error||'预览：'+(r?.text||'正在读取')))
+    if(c.plugin==='ha-entity'&&c.push&&c.push!=='off'&&c.enabled){
+      const labels={live:'监听中',denied:'请检查 HA 事件权限',retry:'连接中断，等待重连'}
+      const stamp=state.status.pushCard===c.id?' · 上次推送 '+new Date(state.status.pushTime*1000).toLocaleTimeString():''
+      pick.append(node('small','', '事件 · '+(labels[state.status.events]||'连接中')+stamp))
+    }
     if(c.plugin==='stocks'){
       const missing=c.symbols.filter(k=>state.quotes[k]?.error)
       pick.append(node('small','',c.symbols.length+' 只自选'+(missing.length?' · 暂无报价：'+missing.join('、'):'')))
@@ -157,7 +162,7 @@ $('show').onclick=async()=>{
       lastText=''
       bitmapPreview(state.results[chosen])
     }
-    $('error').textContent=frames?.length===1?'已提交天气图标':frames?'已提交股票滚动':'已提交，等待当前应用结束'
+    $('error').textContent=frames?'已提交点阵画面':'已提交，等待当前应用结束'
   }
   catch(e){fail(e)}finally{$('show').disabled=offline}
 }
@@ -205,8 +210,8 @@ for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQu
 function choices(){
   const type=$('plugin').value
   $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||type==='stocks'
-  $('middle').options[1].disabled=type!=='stocks'
-  if(type!=='stocks')$('middle').value='repeat'
+  $('haFields').hidden=type!=='ha-entity'
+  ruleUI();actionUI()
   $('stockFields').hidden=type!=='stocks'
   $('symbols').required=type==='stocks'
   $('textNote').hidden=type==='stocks'
@@ -243,6 +248,11 @@ function edit(card,initial){
   const plugin=state.installed[$('plugin').value]
   $('name').value=card?.name||plugin.name.slice(0,40)
   $('entity').value=card?.entity||''
+  $('haColor').value=card?.color||plugin.display.color
+  $('push').value=card?.push||'off'
+  $('trigger').value=card?.trigger||''
+  $('cooldown').value=card?.cooldown??60
+  drawIcons(card?.icon||'auto')
   $('palette').value=card?.palette||'market'
   $('upColor').value=card?.upColor||'#20ff68'
   $('downColor').value=card?.downColor||'#ff4040'
@@ -258,6 +268,7 @@ function loadEntities(){
   if(isHA($('plugin').value)&&!entities.length&&state.ha)
     api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
 }
+$('entity').oninput=()=>{ $('middle').value='repeat'; actionUI() }
 $('entity').onchange=()=>paths()
 $('plugin').onchange=()=>{
   const plugin=state.installed[$('plugin').value]
@@ -276,6 +287,13 @@ $('card').onsubmit=async e=>{
   card.sound=Number($('sound').value)
   card.soundWhen=$('soundWhen').value
   if(isHA(plugin))card.entity=$('entity').value
+  if(plugin==='ha-entity'){
+    card.color=$('haColor').value
+    card.icon=$('iconGrid').dataset.selected
+    card.push=$('push').value
+    if(card.push!=='off')card.cooldown=Number($('cooldown').value)
+    if(!$('trigger').disabled)card.trigger=$('trigger').value.trim()
+  }
   if(plugin==='stocks'){
     card.symbols=tickers()
     card.palette=$('palette').value
@@ -306,7 +324,7 @@ function hardwareUI(){
   $('keys').hidden=$('physical').hidden=offline
   $('playTrack').disabled=offline
   const last=state.cards.find(c=>c.id===state.status.last)
-  document.querySelector('[data-key=middle]').textContent=last?.middle==='next'?'中键 · 下一只':'中键 · 重播'
+  document.querySelector('[data-key=middle]').textContent='中键 · '+({next:'下一只',refresh:'刷新',toggle:'切换',turn_on:'打开',turn_off:'关闭'}[last?.middle]||'重播')
   const status={listening:'已订阅',connecting:'连接中',retry:'等待重连',off:'未启用'}
   $('keyStatus').textContent=state.buttons?(status[state.status.buttons]||'连接中'):'未启用'
   $('bind').textContent=state.buttons?'关闭实体按键':'启用实体按键'
@@ -326,7 +344,7 @@ $('bind').onclick=async()=>{
 $('keys').onclick=async e=>{
   if(offline||!e.target.dataset.key)return
   try{
-    await api('key',{key:e.target.dataset.key})
+    await api('key',{key:e.target.dataset.key,target:state.status.last})
     await refresh()
   }catch(err){fail(err)}
 }
@@ -381,3 +399,60 @@ $('removeTrack').onclick=async()=>{
     populateSounds(0)
   }catch(e){$('audioNote').textContent=e.message}
 }
+
+function drawIcons(selected){
+  const grid=$('iconGrid')
+  grid.replaceChildren()
+  grid.dataset.selected=selected
+  const titles={auto:'自动',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
+  for(const [key,title] of Object.entries(titles)){
+    const btn=node('button','',title)
+    btn.type='button'
+    btn.dataset.icon=key
+    btn.setAttribute('aria-pressed',String(key===selected))
+    const pixels=state.icons?.[key]
+    if(pixels){
+      const canvas=document.createElement('canvas')
+      canvas.width=36;canvas.height=32
+      const paint=canvas.getContext('2d')
+      pixels.forEach((v,i)=>{
+        if(!v)return
+        paint.fillStyle='rgb('+previewRGB(v).join(',')+')'
+        paint.fillRect(i%9*4,Math.floor(i/9)*4,3.5,3.5)
+      })
+      btn.prepend(canvas)
+    }
+    btn.onclick=()=>{
+      grid.dataset.selected=key
+      for(const item of grid.children)item.setAttribute('aria-pressed',String(item===btn))
+    }
+    grid.append(btn)
+  }
+}
+function ruleUI(){
+  const mode=$('push').value
+  const enabled=$('plugin').value==='ha-entity'&&mode!=='off'
+  $('ruleFields').hidden=$('cooldown').disabled=!enabled
+  $('cooldown').required=enabled
+  const arg=enabled&&mode!=='change'
+  $('triggerRow').hidden=$('trigger').disabled=!arg
+  $('trigger').required=arg
+  $('triggerTitle').textContent=mode==='event'?'事件名':mode==='equals'?'目标值':'阈值'
+  $('trigger').placeholder=mode==='event'?'doorbell_pressed':mode==='equals'?'on':'20'
+  $('ruleHelp').textContent=!enabled?'':mode==='event'?'有 entity_id 时只匹配此实体，未指定时按事件名触发。':'比较所选状态或属性的原值，冷却期间不重复推送。'
+}
+function actionUI(){
+  const ha=$('plugin').value==='ha-entity'
+  const allowed=['repeat']
+  if(ha)allowed.push('refresh')
+  if(ha&&/^(light|switch|input_boolean|fan)\./.test($('entity').value))allowed.push('toggle','turn_on','turn_off')
+  if($('plugin').value==='stocks')allowed.push('next')
+  for(const item of $('middle').options)item.hidden=item.disabled=!allowed.includes(item.value)
+  if(!allowed.includes($('middle').value))$('middle').value='repeat'
+  $('actionHelp').hidden=!['toggle','turn_on','turn_off'].includes($('middle').value)
+  const only=$('soundWhen').querySelector('[value=event]')
+  only.hidden=only.disabled=!ha
+  if(!ha&&$('soundWhen').value==='event')$('soundWhen').value='manual'
+}
+$('push').onchange=ruleUI
+$('middle').onchange=actionUI

@@ -85,3 +85,9 @@ services:
 [原版触摸键说明](https://github.com/awtrix/AWTRIX2.0-Docs/blob/master/en-en/touch.md)定义左右切换应用、短按中键交给应用、长按中键进入或退出菜单。AwtrixCentre 在最近一次成功提交的插件上计算导航位置，与 Host 原有应用循环各自独立。控制器需要上报按键。原 Host 仍会同时收到事件，可能先显示原生应用。监听期间收到长按中键会暂停响应短按，再次长按恢复。无法读取 Host 的菜单状态，中途重连可能需要退出菜单再关闭并重新启用监听。建议仅在可信局域网对单控制器启用。
 
 只读 MQTT 客户端使用随机客户端 ID，订阅同一 Host 的 matrixClient。仅接受明确的单键报文，不执行来自消息的任意指令。关屏、过期和 Host 读取失败时不发送通知。长按与保留消息不能直接触发播放。AWTRIX 3 只预览，无实体按键和设备音频连接。
+
+## 内置 HA 实体卡片
+
+ha-entity 的本地实例接受 icon（auto、none 或图标库中的标识）、color（#RRGGBB）、middle（repeat、refresh 或受限的 toggle、turn_on、turn_off）、sound、soundWhen（含 event）、push（off、change、equals、above、below、event）、trigger 与 cooldown（10 至 86400 秒）。公共清单不携带用户的实体、声音或写权限。
+
+使用 HA 的 /api/stream 按事件类型过滤，再按本地实体和属性路径匹配。每张卡最多保留一条待发送事件，超过 60 秒丢弃，配置替换时清空。只在显式中键操作时请求 [HA 服务](https://developers.home-assistant.io/docs/api/rest/)，请求目标由已校验的实体域和动作组成。不会执行事件附带的服务名，也不传入任意附加参数。
