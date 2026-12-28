@@ -1,0 +1,6 @@
+{
+  "journey":"AC-UI-18","version":1,"result":"passed",
+  "archive":"AwtrixCentre/PER-778/20261228-174325",
+  "screenshots":["market-update.png","pack-update.png","ev.png","mobile.png"],
+  "checks":["upgrade 0.1.0 to 0.1.1","reload and compare cards","227 icons","imported artwork retained"]
+}

@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id)
 const isHA=id=>state.installed[id]?.source.provider==='ha.state'
 let state, chosen, editing, entities=[], initialized=false, serial=0
 async function api(action, data={}) {
-  if(offline&&!['market','status','logs'].includes(action))throw Error('离线预览不能修改配置')
+  if(offline&&!['market','status','logs','artwork'].includes(action))throw Error('离线预览不能修改配置')
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const res=await response.json()
   if(!response.ok) throw Error(res.error||'请求失败')
@@ -108,7 +108,9 @@ async function refresh(){
   if(JSON.stringify(next)===JSON.stringify(state))return
   if(next.status.sent!==state?.status.sent)chosen=next.status.last
   const changed=JSON.stringify([state?.installed,state?.cards])!==JSON.stringify([next.installed,next.cards])
+  const distributionChanged=JSON.stringify(state?.distribution)!==JSON.stringify(next.distribution)
   state=next
+  if(distributionChanged)window.dispatchEvent(new Event('distributionchange'))
   $('summary').textContent=state.cards.filter(c=>c.enabled).length+' / '+state.cards.length+' 项启用 · 每 '+state.interval+' 秒切换'
   $('health').replaceChildren()
   const stream={live:'已连接',connecting:'连接中',denied:'权限不足',retry:'重连中'}
