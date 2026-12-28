@@ -1,0 +1,7 @@
+profile: desktop-standard
+journeys: [{id: AC-UI-01, version: 1}]
+reference: design/reference.png
+required_checkpoints: [desktop, mobile]
+evidence_directory: design/validation-evidence
+visual_acceptance: [桌面双栏, 黑色矩阵预览, 手机单列]
+interaction_acceptance: [选择实体属性, 添加, 暂停, 删除]

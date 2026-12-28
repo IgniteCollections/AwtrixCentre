@@ -1,0 +1,21 @@
+name: awtrixcentre
+services:
+  centre:
+    image: python:3.12-alpine
+    command: ["python", "-IBu", "/app/centre.py"]
+    restart: unless-stopped
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.35
+    pids_limit: 32
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:7082:7082"]
+    volumes:
+      - ./centre.py:/app/centre.py:ro
+      - ./marketplace:/app/marketplace:ro
+      - ./web:/app/web:ro
+      - settings:/data
+volumes:
+  settings:

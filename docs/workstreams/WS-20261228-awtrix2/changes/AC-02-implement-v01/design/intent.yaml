@@ -1,0 +1,7 @@
+viewport: [1487, 1058]
+goal: 连接个人 HA，选择实体与属性，在 AWTRIX 2 轮播
+priority: [设备预览, 轮播列表, 连接设置]
+reuse: [marketplace]
+tokens: {surface: white, ink: "#111412", background: "#f6f7f5", mint: "#ddfae8", radius: 16}
+responsive: 窄屏单列，配置可滚动，弹窗适应视口
+constraints: 预览仅模拟文本，不显示令牌或假在线状态
