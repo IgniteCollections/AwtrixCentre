@@ -1,4 +1,4 @@
-# AwtrixCentre · V0.4
+# AwtrixCentre · V0.5
 
 在 AWTRIX 2 时钟上轮播 Home Assistant 实体、天气、[数字货币行情](docs/coins.md)和[美股、澳股及 A 股](docs/stocks.md)。单个 Docker 服务包含本地管理页面和调度器，沿用现有 Java Host，无需刷机。非官方社区项目。
 管理页可以切换 AWTRIX 2 和 AWTRIX 3 离线预览，实际轮播仍只发送到 AWTRIX 2。股票支持按市场、红涨绿跌、绿涨红跌和自定义颜色。
@@ -11,7 +11,7 @@
 docker compose -f compose.hub.yaml up -d
 ```
 
-[公开镜像](https://hub.docker.com/r/zsw12abc/awtrixcentre) 支持 Linux amd64 和 arm64。默认固定版本 `zsw12abc/awtrixcentre:0.4.1`。打开[连接设置](http://127.0.0.1:7082/#settings) 完成配置。
+[公开镜像](https://hub.docker.com/r/zsw12abc/awtrixcentre) 支持 Linux amd64 和 arm64。默认固定版本 `zsw12abc/awtrixcentre:0.5.0`。打开[连接设置](http://127.0.0.1:7082/#settings) 完成配置。
 
 三种安装方式任选其一。从已有部署切换时先备份 /data，沿用原来的项目名和 settings 卷，避免同时运行两个实例。
 
@@ -44,7 +44,7 @@ docker compose -f compose.ghcr.yaml up -d
 
 [插件市场](http://127.0.0.1:7082/#market) 和 [像素图库](http://127.0.0.1:7082/#icons) 分别读取 [AwtrixCentre-Plugins](https://github.com/IgniteCollections/AwtrixCentre-Plugins) 和 [AwtrixCentre-Icons](https://github.com/IgniteCollections/AwtrixCentre-Icons) 的公开 JSON。首次启动和约每 12 小时自动检查，用户也可手动检查。请求使用固定公共地址，不包含 HA 令牌、设备信息和自选列表。可在 Compose 的服务环境中设置 AC_AUTO_CHECK=0 禁用自动检查。
 
-检查只缓存目录。点击「升级至」后才替换兼容插件清单或图标包。原有轮播、实体绑定、颜色、按键、已导入图标与保存的自动点阵保持不变。图库升级后，已保存的图案需重新选用才能变更。离线时沿用最后通过验证的快照。手动导入的插件不会自动绑定同名市场条目。内置代码和新数据适配器需更新应用镜像。V0.4 不会自动替换运行中的容器。
+检查只缓存目录。点击「升级至」后才替换兼容插件清单或图标包。原有轮播、实体绑定、颜色、按键、已导入图标与保存的自动点阵保持不变。图库升级后，已保存的图案需重新选用才能变更。离线时沿用最后通过验证的快照。手动导入的插件不会自动绑定同名市场条目。内置代码和新数据适配器需更新应用镜像。V0.5 不会自动替换运行中的容器。
 
 ## 从源码启动
 
