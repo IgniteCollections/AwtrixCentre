@@ -18,7 +18,31 @@ const dots=$('matrix').getContext('2d'),buf=document.createElement('canvas')
 buf.width=900;buf.height=10
 const ctx=buf.getContext('2d',{willReadFrequently:true})
 let lastText='',width=0,pixels,color,offset=0
+let flipTimer
+function stockPreview(result){
+  if(lastText==='quote:'+result.text)return
+  clearTimeout(flipTimer)
+  lastText='quote:'+result.text
+  width=0
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+  function frame(index){
+    const [data,ms]=result.frames[index]
+    dots.clearRect(0,0,800,200)
+    for(let i=0;i<256;i++){
+      const v=data[i]
+      dots.fillStyle=v?'rgb('+[(v>>11)*8,((v>>5)&63)*4,(v&31)*8].join(',')+')':'#282928'
+      dots.shadowBlur=v?12:0
+      dots.shadowColor=dots.fillStyle
+      dots.beginPath()
+      dots.arc((i%32+.5)*25,(Math.floor(i/32)+.5)*25,9,0,Math.PI*2)
+      dots.fill()
+    }
+    flipTimer=setTimeout(()=>frame(still?(index===0?4:0):(index+1)%result.frames.length),ms)
+  }
+  frame(0)
+}
 function preview(text,ink){
+  clearTimeout(flipTimer)
   if(text+ink===lastText)return
   lastText=text+ink; color=ink; offset=0
   ctx.clearRect(0,0,900,10)
@@ -46,7 +70,8 @@ function selectCard(){
   const r=state.results[chosen]
   $('current').textContent=c?.name||'尚无插件'
   $('show').disabled=!c
-  preview(r?.text||'--',r?.color||'#63ffab')
+  if(r?.frames)stockPreview(r)
+  else preview(r?.text||'--',r?.color||'#63ffab')
 }
 async function refresh(){
   const next=await api('status')
@@ -101,7 +126,7 @@ $('connect').onsubmit=async e=>{
 }
 $('show').onclick=async()=>{
   $('show').disabled=true
-  try{await api('show',{id:chosen});await refresh();$('error').textContent='已提交，等待当前应用结束'}
+  try{await api('show',{id:chosen});await refresh();$('error').textContent=state.results[chosen]?.frames?'已提交股票翻页':'已提交，等待当前应用结束'}
   catch(e){fail(e)}finally{$('show').disabled=false}
 }
 function tickers(){

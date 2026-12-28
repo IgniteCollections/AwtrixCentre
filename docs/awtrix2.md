@@ -28,7 +28,7 @@ curl --fail --max-time 5 -H 'Content-Type: application/json' \
 | /basics | 只允许指定 get 字段。该路径也接受控制指令，禁止透传插件请求。matrixInfo 可能包含局域网地址和 Wi-Fi 名称，只保留必要字段。 |
 | /temporaryapp | 常规卡片使用稳定 name 和正整数 lifetime。同名重发更新，按轮播调用次数递减。用 {"remove":"名称"} 撤回本应用。 |
 | /notify | 一次性消息。force 为 false 时排队。duration 按秒，repeat 优先。对超时请求不要盲目重发。 |
-| /draw | 图形先写缓冲，show 才显示。非重复模式需 exit 恢复轮播。首版不启用。 |
+| /draw | 图形先写缓冲，show 才显示。非重复模式需 exit 恢复轮播。Host 2045 调用该路由出现 setdraw 参数错误，禁止在该版本使用。 |
 
 外部 MQTT 对应 awtrix/basics、awtrix/temporaryapp、awtrix/notify、awtrix/draw。查询响应默认在 awtrix/response，前缀可变。未验证本机 broker 与权限设置。
 
@@ -73,3 +73,10 @@ curl --fail --max-time 5 -H 'Content-Type: application/json' \
 ```
 
 预期清屏、在 (1,2) 写入橙色、刷新。后续实现应拒绝错误长度、越界坐标、未知命令和不符合尺寸的位图。参考代码存在多种 32×8 接线布局，无法单凭源码判断实际走线。若需要中文，应先离线验证点阵渲染，再考察 Host 绘图与轮播恢复。
+
+
+## 2045 版股票翻页实机记录
+
+直接调用 /api/v3/draw 返回 200 却导致 Java Host 停止响应，重启原服务后恢复。股票使用 /api/v3/notify 的 drawing 布尔选项，将含 draw 列表的对象序列化为 data 字符串。每组包含五张 32×8 RGB565 位图，各自执行 show、wait，组末执行 exit。不要在异常时改用旧版 /draw。
+
+实机观察到五个长度为 519 字节的下行位图载荷，逐像素匹配后均有刷新命令。普通通知保持原有接口。浏览器预览使用同一帧序列，系统开启减少动态效果时直接切换首尾两页。

@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import registry, stocks
+from marketplace import registry, stocks, ticker
 
 QUOTES = {}
 
@@ -255,6 +255,14 @@ def render(cfg, card, cache):
                 until=now+plugin['maxAgeSeconds'],next=now+plugin['refreshSeconds'])
 
 
+def show_stock(cfg, result):
+    # Host 2045 dispatches the legacy /draw handler with the wrong arity.
+    # The notification path accepts a serialized drawing and schedules its exit.
+    raw=host(cfg,'notify',ticker.notification(result))
+    if b'error' in raw.lower() or b'false' in raw.lower():
+        raise ValueError('Host 拒绝股票卡片')
+
+
 def notify(cfg,result):
     raw=host(cfg,'notify',dict(data=result['text'],color=list(bytes.fromhex(result['color'][1:])),
                              force=False,repeat=1))
@@ -277,9 +285,11 @@ def send(cfg,card,result):
     with LOCK:
         if cfg is not CONFIG:
             return
-        notify(cfg,result)
         if card['plugin']=='stocks':
+            show_stock(cfg,result)
             RESULTS[card['id']]=result
+        else:
+            notify(cfg,result)
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
 
 
@@ -430,6 +440,8 @@ def api(action,data):
                         results[key]=dict(latest,color=installed(cfg)['stocks']['display']['color'])
                     else:
                         results[key]=stock_result(cfg,card)
+                    if results[key].get('symbol'):
+                        results[key]['frames']=list(ticker.frames(results[key]))
             return dict(quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
     if action=='connect':
