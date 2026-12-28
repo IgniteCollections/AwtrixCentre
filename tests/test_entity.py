@@ -83,3 +83,46 @@ class HA(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.navigate(self.cfg,'middle')
             req.assert_called_once()
+
+
+class Discovery(unittest.TestCase):
+    def test_directory(self):
+        with patch.object(c.discovery,'PAGE',1), patch.object(c,'request',side_effect=[
+                b'[2,[["sensor.a","A","k","Kitchen","d","Device"]]]',
+                b'[2,[["sensor.b","B",null,null,null,null]]]']), patch.object(
+                    c,'CONFIG',dict(ha='http://ha',token='fake')):
+            result=c.api('directory',{})
+            self.assertTrue(result['grouped'])
+            self.assertEqual(result['rows'][0]['label'],'Device')
+            self.assertIsNone(result['rows'][1]['area'])
+
+    def test_no_registry(self):
+        with patch.object(c.discovery,'directory',side_effect=OSError), patch.object(
+                c,'ha',return_value=[dict(entity_id='sensor.x',attributes={})]):
+            self.assertEqual(c.api('directory',{}),dict(grouped=False,rows=[dict(id='sensor.x',name='')]))
+
+    def test_format(self):
+        state=dict(entity_id='sensor.a',state='22.65',attributes=dict(
+            unit_of_measurement='°C',device_class='temperature',battery_level=93,friendly_name='Room'))
+        with patch.object(c,'ha',return_value=state):
+            styles=c.api('fields',dict(entity='sensor.a',suggest=True))['styles']
+        self.assertEqual(styles[''],dict(unit='C',decimals=1,icon='temperature'))
+        self.assertEqual(styles['/battery_level'],dict(unit='%',decimals=0,icon='battery'))
+        self.assertEqual(styles['/friendly_name']['unit'],'')
+        card=dict(id='room',name='Room',entity='sensor.a',enabled=True,plugin='ha-entity',
+                  template='{value}',unit='C',decimals=1,icon='auto')
+        cache={'sensor.a':state}
+        self.assertEqual(c.render({},card,cache)['text'],'22.7C')
+        custom=dict(card,unit='deg',decimals=2,icon='bell')
+        result=c.render({},custom,cache)
+        self.assertEqual((result['text'],result['icon']),('22.65deg','bell'))
+        self.assertEqual(c.render({},dict(card,path='/battery_level',unit='%',decimals=0),cache)['icon'],'battery')
+        with self.assertRaises(ValueError):
+            c.validate(dict(card,unit='x'*13))
+
+    def test_climate_attribute_uses_system_unit(self):
+        state=dict(entity_id='climate.a',state='heat',attributes=dict(current_temperature=70))
+        with patch.object(c,'ha',side_effect=[state,dict(unit_system=dict(temperature='°F'))]):
+            styles=c.api('fields',dict(entity='climate.a',suggest=True))['styles']
+        self.assertEqual(styles['/current_temperature'],dict(unit='F',icon='temperature',decimals=1))
+        self.assertEqual(styles['']['unit'],'')

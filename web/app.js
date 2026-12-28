@@ -217,7 +217,7 @@ for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQu
 function choices(){
   const type=$('plugin').value
   $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||isMarket(type)
-  $('haFields').hidden=type!=='ha-entity'
+  $('haBrowse').hidden=$('haFormat').hidden=$('haFields').hidden=type!=='ha-entity'
   ruleUI();actionUI()
   const coins=type==='btc-usd'
   $('stockFields').hidden=!isMarket(type)
@@ -232,17 +232,22 @@ function choices(){
   $('entity').required=isHA(type)
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
 }
-async function paths(value=''){
+async function paths(value='',apply=false){
+  resetFields()
   const id=$('entity').value, rev=++serial
   $('path').replaceChildren(new Option('实体状态',''))
   if(value)$('path').append(new Option(value,value,true,true))
   if(!id||!isHA($('plugin').value)||$('plugin').value==='weather')return
+  document.querySelector('#card button.wide').disabled=true
   try{
-    const fields=await api('fields',{entity:id})
+    const data=await api('fields',{entity:id,suggest:isEntity()})
+    const fields=data.paths||data
     if(rev!==serial)return
+    if(isEntity()){styles=data.styles||{};suggestStyle(apply)}
     for(const p of fields)if(p!==value)$('path').append(new Option(p,p))
     $('warning').textContent=''
-  }catch(e){$('warning').textContent=e.message}
+  }catch(e){if(rev===serial)$('warning').textContent=e.message}
+  finally{if(rev===serial)document.querySelector('#card button.wide').disabled=false}
 }
 function edit(card,initial){
   const installed=Object.values(state.installed)
@@ -250,6 +255,8 @@ function edit(card,initial){
   $('plugin').replaceChildren(...installed.map(p=>new Option(p.name,p.id)))
   $('plugin').disabled=Boolean(card)
   editing=card
+  lastSuggestedName=''
+  $('unit').value=card?.unit||''
   $('effects').open=false
   $('middle').value=card?.middle||'repeat'
   $('soundWhen').value=card?.soundWhen||'manual'
@@ -278,12 +285,31 @@ function edit(card,initial){
   $('editor').showModal()
   loadEntities()
 }
-function loadEntities(){
-  if(isHA($('plugin').value)&&!entities.length&&state.ha)
-    api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
+async function loadEntities(){
+  const rev=++directoryRev
+  if(!isHA($('plugin').value))return
+  if(!state.ha){
+    locate()
+    $('directoryNote').textContent='请先连接 Home Assistant。'
+    return
+  }
+  const grouped=isEntity()
+  $('directoryNote').textContent='正在读取房间、设备和实体…'
+  $('syncHA').disabled=true
+  if(grouped)locate()
+  try{
+    const data=await api(grouped?'directory':'entities')
+    if(rev!==directoryRev)return
+    entities=grouped?data.rows:data
+    if(!grouped){choices();return}
+    locate()
+    $('directoryNote').textContent=data.grouped?'可按房间和设备筛选，也可直接搜索实体 ID。':'未获取房间信息，可直接选择或搜索实体。'
+  }catch(e){
+    if(rev===directoryRev)$('directoryNote').textContent=$('warning').textContent=e.message
+  }finally{if(rev===directoryRev)$('syncHA').disabled=false}
 }
-$('entity').oninput=()=>{ $('middle').value='repeat'; actionUI() }
-$('entity').onchange=()=>paths()
+$('entity').oninput=()=>{resetFields();$('middle').value='repeat';actionUI()}
+$('entity').onchange=()=>{if(isEntity())locate();paths('',true)}
 $('plugin').onchange=()=>{
   const plugin=state.installed[$('plugin').value]
   $('name').value=plugin.name.slice(0,40)
@@ -292,7 +318,7 @@ $('plugin').onchange=()=>{
   $('coinDecimals').value=''
   $('template').value=plugin.display.template
   $('decimals').value=plugin.display.decimals??''
-  $('aliases').value='';$('entity').value='';choices();paths();loadEntities()
+  $('unit').value='';$('aliases').value='';$('entity').value='';choices();paths();loadEntities()
 }
 $('close').onclick=()=>$('editor').close()
 $('add').onclick=()=>edit()
@@ -305,6 +331,7 @@ $('card').onsubmit=async e=>{
   card.soundWhen=$('soundWhen').value
   if(isHA(plugin))card.entity=$('entity').value
   if(plugin==='ha-entity'){
+    card.unit=$('unit').value.trim()
     card.color=$('haColor').value
     card.icon=$('iconGrid').dataset.selected
     card.push=$('push').value
@@ -486,3 +513,84 @@ for(const symbol of ['BTC','ETH','SOL','XRP','DOGE','LTC']){
   }
   $('quickCoins').append(btn)
 }
+
+let directoryRev=0, styles={}, lastSuggestedName=''
+const isEntity=()=>$('plugin').value==='ha-entity'
+function groupOptions(id,rows,key,title,empty,all,selected){
+  const groups=new Map()
+  for(const item of rows){
+    const value=item[key]||'-'
+    if(!groups.has(value))groups.set(value,[item[title]||item[key]||empty,0])
+    groups.get(value)[1]++
+  }
+  const options=Array.from(groups).sort((a,b)=>a[1][0].localeCompare(b[1][0],'zh-CN'))
+  $(id).replaceChildren(new Option(all,''),...options.map(([value,[name,n]])=>new Option(name+' · '+n,value)))
+  if(groups.has(selected))$(id).value=selected
+}
+function matchesGroup(row,key,id){
+  return !$(id).value||(row[key]||'-')===$(id).value
+}
+function browse(current){
+  const room=entities.filter(e=>matchesGroup(e,'area','room'))
+  groupOptions('device',room,'device','label','未关联设备','全部设备',current?.device||'')
+  const subset=room.filter(e=>matchesGroup(e,'device','device'))
+  showEntities(subset)
+}
+function showEntities(rows){
+  $('pickEntity').replaceChildren(new Option('选择实体 · '+rows.length+' 项',''),
+    ...rows.map(e=>new Option((e.name||e.id)+' · '+e.id,e.id)))
+  if(rows.some(e=>e.id===$('entity').value))$('pickEntity').value=$('entity').value
+  $('entities').replaceChildren(...rows.map(e=>new Option(e.name,e.id)))
+}
+function locate(){
+  const current=entities.find(e=>e.id===$('entity').value)
+  groupOptions('room',entities,'area','room','未分配房间','全部房间',current?.area||'')
+  browse(current)
+}
+function resetFields(){
+  document.querySelector('#card button.wide').disabled=false
+  styles={}
+  $('autoStyle').disabled=true
+  $('styleNote').textContent=''
+  $('path').replaceChildren(new Option('实体状态',''))
+  ++serial
+}
+function clearSelection(){
+  $('entity').value=''
+  $('middle').value='repeat'
+  actionUI()
+  resetFields()
+}
+$('room').onchange=()=>{clearSelection();browse()}
+$('device').onchange=()=>{
+  clearSelection()
+  showEntities(entities.filter(e=>matchesGroup(e,'area','room')&&matchesGroup(e,'device','device')))
+}
+$('syncHA').onclick=()=>loadEntities()
+$('pickEntity').onchange=()=>{
+  const id=$('pickEntity').value
+  clearSelection()
+  if(!id)return
+  $('entity').value=id
+  actionUI()
+  paths('',true)
+}
+function suggestStyle(apply){
+  const suggestion=styles[$('path').value]
+  $('autoStyle').disabled=!suggestion
+  if(!suggestion)return
+  const {unit,decimals,icon}=suggestion
+  const title=$('iconGrid').querySelector('[data-icon="'+icon+'"]').textContent
+  $('styleNote').textContent='建议 · '+title+'图标 · '+(unit||'无单位')+' · '+(decimals==null?'原文':decimals+' 位小数')
+  if(!apply)return
+  $('unit').value=unit
+  $('decimals').value=decimals??''
+  $('template').value='{value}'
+  drawIcons('auto')
+  const name=entities.find(e=>e.id===$('entity').value)?.name
+  if(name&&(!$('name').value||$('name').value===lastSuggestedName||$('name').value===state.installed['ha-entity'].name)){
+    lastSuggestedName=$('name').value=name.slice(0,40)
+  }
+}
+$('autoStyle').onclick=()=>suggestStyle(true)
+$('path').onchange=()=>{if(isEntity())suggestStyle(true)}

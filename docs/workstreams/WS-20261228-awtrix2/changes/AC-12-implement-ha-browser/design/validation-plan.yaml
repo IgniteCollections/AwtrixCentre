@@ -1,0 +1,5 @@
+journey: AC-UI-11
+version: 1
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [打开编辑器, 选择房间设备实体, 验证自动格式, 手动覆盖并保存重载, 切换属性, 手机检查]

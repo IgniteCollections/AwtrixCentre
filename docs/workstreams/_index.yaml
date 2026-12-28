@@ -6,4 +6,4 @@ workstreams:
     path: docs/workstreams/WS-20261228-awtrix2
     status: active
     active_change: null
-    latest_change: AC-11-implement-multicoin
+    latest_change: AC-12-implement-ha-browser
