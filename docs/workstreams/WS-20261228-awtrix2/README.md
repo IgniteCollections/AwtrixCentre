@@ -39,3 +39,5 @@
 [AC-17 开源图库和全站改版](changes/AC-17-modify-library/brief.md) 集成 Open Iconic、试显导入和跟随系统外观。
 
 [AC-18 HA 自动匹配图库](changes/AC-18-modify-auto-icons/brief.md) 根据设备与显示字段匹配，保留手动选择。
+
+[AC-19 共享目录和 GHCR](changes/AC-19-modify-distribution/brief.md) 拆分插件与图标分发，增加保留配置升级、自动检查与镜像发布。

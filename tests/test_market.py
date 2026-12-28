@@ -13,7 +13,7 @@ class Market(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.card = {'id':'old','name':'old','plugin':'ha-entity','enabled':True,'entity':'sensor.x'}
-        self.patch = patch.multiple(c, FILE=Path(tmp.name)/'settings.json', RESULTS={},
+        self.patch = patch.multiple(c, STORE=c.updates.Store(), FILE=Path(tmp.name)/'settings.json', RESULTS={},
                                     CONFIG={'cards':[self.card], 'ha':'', 'host':'', 'interval':22})
         self.patch.start()
         self.addCleanup(self.patch.stop)

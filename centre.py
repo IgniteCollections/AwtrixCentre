@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import coins, discovery, icons, journal, entity, controls, registry, sounds, stocks, ticker, weather
+from marketplace import updates, coins, discovery, icons, journal, entity, controls, registry, sounds, stocks, ticker, weather
 
 LOG = journal.Journal()
 NAV = threading.Lock()
@@ -33,6 +33,7 @@ QUOTES = {}
 COINS = {}
 MARKETS = ('stocks', coins.ID)
 
+STORE = updates.Store()
 CATALOG = registry.collection(json.loads((registry.ROOT/'catalog.json').read_text()))
 PLUGINS = {key: CATALOG[key] for key in registry.BUILTINS}
 HTTP_SOURCES = json.loads(os.getenv('AC_HTTP_SOURCES','{}'))
@@ -45,21 +46,49 @@ def installed(cfg):
 
 
 def catalog(cfg):
-    return {**CATALOG, **cfg.get('catalog',{}), **PLUGINS}
+    remote=STORE.remote.get('plugins',cfg.get('catalog',{}))
+    available=CATALOG.copy()
+    for key,item in remote.items():
+        if key in PLUGINS or (key in CATALOG and item['source']!=CATALOG[key]['source']):
+            continue
+        if key not in CATALOG or updates.version(item['version'])>updates.version(CATALOG[key]['version']):
+            available[key]=item
+    return available
+
+
+def upgradeable(cfg,current,available):
+    # Do not replace manually imported plugins on a public ID collision.
+    trusted=set(CATALOG)|set(cfg.get('subscriptions',[]))
+    return {key:item['version'] for key,item in available.items()
+            if key in trusted and key in current and key not in PLUGINS
+            and item['source']==current[key]['source']
+            and updates.version(item['version'])>updates.version(current[key]['version'])}
 
 
 def market(cfg, action, data):
-    current = installed(cfg).copy()
-    available = catalog(cfg)
-    if action == 'market':
-        return {'available':available, 'bindings':list(HTTP_SOURCES)}
-    if action == 'refresh':
-        try:
-            remote = registry.collection(json.loads(request(registry.REMOTE, limit=262144)))
-        except (OSError, ValueError, RecursionError):
-            raise ValueError('在线目录暂不可用，已保留上次目录和已安装版本') from None
-        save(cfg,dict(cfg,catalog=remote))
-        return {'ok':True}
+    current=installed(cfg).copy()
+    available=catalog(cfg)
+    if action=='market':
+        return dict(available=available,bindings=list(HTTP_SOURCES),
+                    upgrades=upgradeable(cfg,current,available),distribution=STORE.info())
+    if action in ('refresh','refresh-icons'):
+        return STORE.refresh('plugins' if action=='refresh' else 'icons',FILE.parent,request)
+    if action=='upgrade-icons':
+        return STORE.upgrade_icons(FILE.parent,data.get('version'))
+    if action=='upgrade':
+        key=data.get('id')
+        versions=upgradeable(cfg,current,available)
+        registry.require(key in versions and data.get('version')==versions[key],'没有兼容更新，请重新检查')
+        item=available[key]
+        if item['source']['provider']=='http.json' and key not in MARKETS:
+            registry.require(item['source']['binding'] in HTTP_SOURCES,'管理员尚未授权该 HTTPS 数据源')
+        current[key]=item
+        new=dict(cfg,installed=current)
+        for card in cfg['cards']:
+            if card['plugin']==key:
+                validate(card,new)
+        save(cfg,new)
+        return dict(ok=True)
     if action == 'install':
         if 'manifest' in data:
             item = registry.validate(data['manifest'])
@@ -74,14 +103,17 @@ def market(cfg, action, data):
         if src['provider']=='http.json' and key not in ('btc-usd','stocks'):
             registry.require(src['binding'] in HTTP_SOURCES,'管理员尚未授权该 HTTPS 数据源')
         current[key] = item
-        save(cfg,dict(cfg,installed=current))
+        subscriptions=set(cfg.get('subscriptions',[]))
+        if 'manifest' not in data:
+            subscriptions.add(key)
+        save(cfg,dict(cfg,installed=current,subscriptions=sorted(subscriptions)))
         return {'ok':True}
     key = data['id']
     registry.require(key in current,'插件未安装')
     affected = [c['id'] for c in cfg['cards'] if c['plugin']==key]
     registry.require(affected == data.get('instances'),'关联轮播项发生变化，请刷新后重试')
     del current[key]
-    save(cfg,dict(cfg,installed=current,cards=[c for c in cfg['cards'] if c['plugin']!=key]))
+    save(cfg,dict(cfg,installed=current,subscriptions=sorted(set(cfg.get('subscriptions',[]))-{key}),cards=[c for c in cfg['cards'] if c['plugin']!=key]))
     return {'ok':True}
 
 
@@ -91,7 +123,7 @@ class NoRedirect(http.HTTPRedirectHandler):
 
 
 def request(url, body=None, token=None, limit=512000):
-    headers = {'User-Agent':'AwtrixCentre/0.1'}
+    headers = {'User-Agent':'AwtrixCentre/0.4'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
     if body is not None:
@@ -698,8 +730,9 @@ def save(old,new):
         for field in ('pushError','pushCard','pushTime'):
             STATUS.pop(field,None)
         for key in list(RESULTS):
-            if old.get('ha')!=new['ha'] or old.get('token')!=new.get('token') or not any(
-                    c['id']==key and c['enabled'] and c in old['cards'] for c in new['cards']):
+            if old.get('ha')!=new.get('ha') or old.get('token')!=new.get('token') or not any(
+                    c['id']==key and c['enabled'] and c in old['cards'] and
+                    installed(old).get(c['plugin'])==installed(new).get(c['plugin']) for c in new['cards']):
                 RESULTS.pop(key,None)
         if STATUS['last'] not in RESULTS:
             STATUS.update(last='',error='')
@@ -715,7 +748,7 @@ def fields(obj, base=''):
         yield base
 
 
-LOGGED_ACTIONS = ('connect','cards','install','uninstall','refresh','buttons','upload')
+LOGGED_ACTIONS = ('upgrade','upgrade-icons','refresh-icons','connect','cards','install','uninstall','refresh','buttons','upload')
 
 
 def api(action,data):
@@ -733,7 +766,9 @@ def api(action,data):
 
 def handle_action(action,data):
     cfg=CONFIG
-    if action in ('install','uninstall','market','refresh'):
+    if action=='artwork':
+        return dict(pack=STORE.active)
+    if action in ('install','uninstall','market','refresh','refresh-icons','upgrade','upgrade-icons'):
         return market(cfg, action, data)
     if action=='import-icons':
         updated,keys=icons.extend(cfg.get('customIcons',{}),data.get('items'))
@@ -777,7 +812,7 @@ def handle_action(action,data):
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
             custom=cfg.get('customIcons',{})
-            return dict(recent=LOG.recent(3),icons={**entity.PREVIEW,**{k:v['pixels'] for k,v in custom.items()}},
+            return dict(distribution=STORE.info(),recent=LOG.recent(3),icons={**entity.PREVIEW,**{k:v['pixels'] for k,v in custom.items()}},
                         customNames={k:v['name'] for k,v in custom.items()},buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
                         sounds=sounds.catalog(DATA),coinQuotes={k:COINS.get(k,{}) for k in watchlist(cfg,coins.ID)},
                         quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
@@ -968,6 +1003,9 @@ if __name__=='__main__':
     LOG.record('start')
     CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
         host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
+    STORE.restore(DATA)
+    if os.getenv('AC_AUTO_CHECK','1')!='0':
+        threading.Thread(target=STORE.monitor,args=(DATA,request,LOG.record),daemon=True).start()
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
     threading.Thread(target=listen_ha,daemon=True).start()
     threading.Thread(target=listen_buttons,daemon=True).start()

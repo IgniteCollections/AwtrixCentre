@@ -79,6 +79,15 @@ function drawMarket(){
       actions.append(b)
     }
     if(installed){
+      const version=marketData.upgrades?.[p.id]
+      if(version){
+        action('升级至 '+version,'dark',async()=>{
+          await api('upgrade',{id:p.id,version})
+          await refresh()
+          await loadMarket()
+          notice(p.name+' 已升级至 '+version+'，原有轮播配置已保留。')
+        })
+      }
       action('配置','',()=>edit(linked[0],p.id))
       if(linked.length)action('新增','',()=>edit(null,p.id))
       action('卸载','uninstall',()=>uninstall(p))
@@ -92,8 +101,21 @@ function drawMarket(){
 }
 async function loadMarket(){
   marketData=await api('market')
+  const count=Object.keys(marketData.upgrades).length
+  $('pluginCheck').textContent=checkSummary('plugins')+' · '+count+' 个插件可升级'
+  $('pluginCheck').title='仅升级兼容清单，保留原有配置。内置适配器随应用发布。'
   drawMarket()
 }
+function checkSummary(kind){
+  const check=state?.distribution?.checks[kind]
+  if(!check)return '本地目录 · 尚未检查'
+  const when=new Date(check.time*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+  return (check.ok?'上次检查 ':'检查失败，沿用缓存 · ')+when
+}
+window.addEventListener('distributionchange',()=>{
+  if(location.hash==='#market'&&!busy)task(loadMarket)
+  packStatus()
+})
 function route(){
   const key=location.hash.slice(1)
   const page=['market','icons','logs','settings'].includes(key)?key:'dashboard'
@@ -103,7 +125,7 @@ function route(){
     else link.removeAttribute('aria-current')
   }
   document.title='AwtrixCentre · '+$(page).querySelector('h1').textContent
-  if(page==='icons')openLibrary()
+  if(page==='icons'){packStatus();openLibrary()}
   if(page==='market')task(loadMarket)
   if(page==='logs')loadLogs()
   window.scrollTo(0,0)
@@ -114,8 +136,7 @@ $('search').oninput=drawMarket
 document.querySelectorAll('.tabs button').forEach((b,i)=>b.onclick=()=>{filter=i;drawMarket()})
 $('reload').onclick=()=>task(async()=>{
   notice('正在读取 GitHub 目录…')
-  await api('refresh')
-  await loadMarket()
+  try{await api('refresh')}finally{await refresh();await loadMarket()}
   notice('目录已刷新，已安装的版本保持不变。')
 })
 $('import').onclick=()=>$('file').click()

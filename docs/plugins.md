@@ -60,13 +60,11 @@ services:
 
 ## 投稿到公共目录
 
-1. 从最新 pre-release 创建分支，新增 marketplace/plugins/插件标识/plugin.json。先在管理台导入自测，提供正常、缺失与单位不匹配的示例。
-2. 在 [index.json](../marketplace/index.json) 加入同一 id、version、manifest 和 status。新插件使用 available。仅三个默认插件使用 builtin。
-3. 在仓库根目录运行 `python3 marketplace/registry.py --build`，提交源码清单、索引和生成的 catalog.json。用 `python3 -m unittest discover -s tests -v` 检查目录一致性及生命周期。
-4. 向 pre-release 发起 PR，说明数据来源、单位、刷新频率和授权。维护者复核后合入 main，用户点击「刷新目录」即可看到。无需发布新镜像。
+1. 在 [AwtrixCentre-Plugins](https://github.com/IgniteCollections/AwtrixCentre-Plugins) 中从 pre-release 创建分支，新增 plugins/插件标识/plugin.json 并更新 index.json。使用 available 状态。
+2. 运行 `python3 registry.py --build`，提交清单、索引和 catalog.json，向 pre-release 发起 PR。说明数据来源、示例、单位和授权。
+3. 保持插件 ID 和 source 不变，提升三段数字版本。维护者审核合并至 main 后，用户可以在后台检查更新。图标请向 [AwtrixCentre-Icons](https://github.com/IgniteCollections/AwtrixCentre-Icons) 投稿。
 
-已安装的快照和本地导入清单不会随目录改变。删除市场条目不会远程删除用户配置。本版不自动升级。插件只能提供数据转换规则，新增可执行能力需单独提交平台代码审查。
-
+插件只能提供数据转换规则。内置适配器随镜像发布。新版本若修改数据绑定或数据指针，客户端不会提供原位升级。条目下架不影响已有用户的安装快照。插件目录最大 128 条，插件与图标两份目录分别不得超过 512 KiB。
 
 ## 股票行情适配器
 

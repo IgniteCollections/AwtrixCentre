@@ -1,0 +1,48 @@
+name: Publish AwtrixCentre
+on: workflow_dispatch
+concurrency: ghcr-awtrixcentre
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    # Public repository excluded from the organization's self-hosted pool.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/ignitecollections/awtrixcentre
+      VERSION: 0.4.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check release tree
+        run: |
+          python3 -B -m unittest discover -s tests
+          for f in web/*.js; do node --check "$f"; done
+          node tests/matching.cjs
+          docker compose -f compose.ghcr.yaml config --quiet
+      - name: Smoke test the Linux image
+        run: |
+          set -eu
+          docker build -t awtrix-smoke .
+          cid=$(docker run -d --read-only --tmpfs /data --memory 96m -e AC_AUTO_CHECK=0 -p 127.0.0.1:7082:7082 awtrix-smoke)
+          trap 'docker stop "$cid"; docker rm "$cid"; docker image rm awtrix-smoke' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:7082/ -o /tmp/home.html
+          grep -q AwtrixCentre /tmp/home.html
+          curl -fsS -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:7082' -d '{}' http://127.0.0.1:7082/api/market -o /tmp/market.json
+          grep -q ha-entity /tmp/market.json
+      - name: Publish Linux amd64 and arm64
+        env:
+          PACKAGE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          echo "$PACKAGE_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --driver docker-container --use --name ac-release
+          trap 'docker buildx rm ac-release; docker logout ghcr.io' EXIT
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" --push .
+          docker buildx imagetools inspect "$IMAGE:$VERSION" --raw | \
+            python3 -c 'import json,sys; assert {"amd64","arm64"} <= {m["platform"]["architecture"] for m in json.load(sys.stdin)["manifests"]}'

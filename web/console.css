@@ -198,3 +198,8 @@ button{transition-property:transform}
 @media(prefers-reduced-transparency:reduce){
  header,header strong,nav{background:var(--surface);backdrop-filter:none}
 }
+.packBar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.packBar small{margin:0 auto 0 0}
+.checkInfo,#packNote:not(:empty){margin:0 0 14px;color:var(--muted)}
+.entry .actions{flex-wrap:wrap}
+@media(max-width:580px){.packBar small{flex-basis:100%}.entry .actions .uninstall{margin-left:0}}

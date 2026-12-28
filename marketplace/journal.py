@@ -5,6 +5,9 @@ import time
 from collections import deque
 
 EVENTS = {
+    'refresh-icons': ('图库','已检查图标包'),
+    'upgrade-icons': ('图库','图标包已升级'),
+    'upgrade': ('市场','插件已升级'),
     'start': ('系统', '服务已启动'),
     'connect': ('连接', '连接设置已保存'),
     'buttons': ('设备', '实体按键设置已更新'),
@@ -28,6 +31,7 @@ EVENTS = {
 
 
 FAILURES = {
+    'refresh-icons':'图标目录刷新失败', 'upgrade-icons':'图标包未升级', 'upgrade':'插件未升级',
     'connect':'连接未保存，请检查服务地址和权限',
     'buttons':'按键设置未保存', 'key':'按键操作未完成',
     'cards':'轮播列表未保存', 'install':'插件未安装', 'uninstall':'卸载未完成',
