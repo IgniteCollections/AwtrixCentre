@@ -33,11 +33,10 @@ def symbol_pixels(symbol):
     label = symbol.split('.')[0]
     buf = [0]*(W*H)
     if len(label) <= 4:
-        # Keep an empty gutter before the price. Use two shades when stems touch.
         for i,ch in enumerate(label):
-            x = i*4 if len(label)<4 else (0,3,7,10)[i]
-            glyph(buf,ch,x,1,CYAN if i%2==0 else 0xBFFF)
-        return buf, 14
+            x = i*4
+            glyph(buf,ch,x,1,CYAN)
+        return buf, 16
     split = (len(label)+1)//2
     for y, part in ((0,label[:split]),(5,label[split:])):
         for i,ch in enumerate(part):
@@ -45,53 +44,47 @@ def symbol_pixels(symbol):
     return buf, 4*split
 
 
-def value_pixels(value, ink, start):
-    whole, _, fraction = value.rstrip('%').partition('.')
-    suffix = '%' if value.endswith('%') else ''
-    right = fraction + suffix
-    count = len(whole + right)
-    if count*3 > W-start:
-        # Compact unusually large prices, never silently drop integer digits.
-        from decimal import Decimal, ROUND_HALF_UP
-        number = Decimal(value.rstrip('%'))
-        if not suffix and abs(number) >= 1000:
-            unit, scale = ('M',1000000) if abs(number)>=1000000 else ('K',1000)
-            short = (number / scale).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
-            return value_pixels(str(short)+unit, ink, start)
-        if len(fraction)>1:
-            short = number.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
-            sign = '+' if value.startswith('+') else ''
-            return value_pixels(sign+str(short)+suffix, ink, start)
-        raise ValueError('超出股票卡片显示范围')
-    # Use a 1 px gap wherever space permits. Cents are raised, leaving their
-    # decimal marker on the bottom scanline; the label area is never touched.
-    gaps = min(W-start-count*3, count-2)
-    x = W-count*3-gaps
-    buf = [0]*(W*H)
-    for i,ch in enumerate(whole+right):
-        if i==len(whole):
-            buf[7*W+x] = ink
-        glyph(buf,ch,x,2 if i<len(whole) else 0,ink)
-        x += 3
-        if gaps and i+1!=len(whole):
-            x += 1
-            gaps -= 1
-    return buf
+# Each hex digit describes one row of a four-column, seven-pixel glyph.
+DIGITS = {
+    '0':'6999996', '1':'2622227', '2':'691248f', '3':'e11611e',
+    '4':'1399f11', '5':'f88e11e', '6':'688e996', '7':'f112244',
+    '8':'6996996', '9':'6997116', '+':'0027200', '-':'000f000',
+    '.':'00000cc',
+}
+
+
+def strip(value, ink):
+    columns = []
+    for ch in value:
+        if columns:
+            columns.append([0]*H)
+        if ch == '%':
+            for mask in (0x62, 0x64, 0x08, 0x13, 0x23):
+                columns.append([ink if mask & (64 >> y) else 0 for y in range(H-1)] + [0])
+            continue
+        for x in range(2 if ch == '.' else 4):
+            columns.append([ink if int(row,16) & (8 >> x) else 0
+                            for row in DIGITS[ch]] + [0])
+    return columns
 
 
 def frames(item):
     left, start = symbol_pixels(item['symbol'])
+    width = W - start
     delta = item['change']
     ink = GREEN if delta.startswith('+') else RED if delta.startswith('-') else WHITE
-    price = value_pixels(item['price'],WHITE,start)
-    change = value_pixels(delta,ink,start)
-    for shift in (0,2,4,6,8):
+    price = strip(item['price'], WHITE)
+    change = strip(delta, ink)
+    # Pad short values and pause at the beginning and end of each field.
+    second = max(width, len(price)) + 6
+    columns = price + [[0]*H]*(second-len(price)) + change
+    end = second + max(0, len(change)-width)
+    stops = {0, max(0, len(price)-width), second, end}
+    for offset in range(end+1):
         buf = left.copy()
-        for y in range(H):
-            layer = price if y+shift<H else change
-            row = (y+shift)%H
-            buf[y*W+start:(y+1)*W] = layer[row*W+start:(row+1)*W]
-        yield buf, (2100 if shift in (0,8) else 90)
+        for x, column in enumerate(columns[offset:offset+width], start):
+            buf[x::W] = column
+        yield buf, (850 if offset in stops else 110)
 
 
 def commands(item):
