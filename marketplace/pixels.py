@@ -42,20 +42,20 @@ def columns(text, ink, compact=False, units=False):
     text=text.replace('℃','°C').replace('℉','°F')
     if units:
         text=re.sub(r'(?<=\d) *([CF])$',r'°\1',text)
+    suffix=re.search(r'(?<=\d) *(?:°[CF]|[kM]?Wh?|m?[AV]|%|hPa|Hz|kHz|m/s|km/h|lx|ms|ppm)$',text) if units else None
     out=[]
     for i,ch in enumerate(text):
         if out:
             out.append([0]*H)
-        color=ink
+        unit=bool(suffix and i>=suffix.start())
+        color=UNIT if unit or (units and ch in '°%$') else ink
         if ch in DIGITS:
             width,rows=(3,COMPACT[ch]) if compact else (4,DIGITS[ch])
         elif i and text[i-1]=='°' and ch in 'CF':
             width,rows=MARKS['°'+ch]
             color=UNIT
-        elif ch in MARKS:
+        elif ch in MARKS and (unit or not ch.isalpha()):
             width,rows=MARKS[ch]
-            if units and ch in '°%WkhmAV$':
-                color=UNIT
         else:
             width,rows=3,GLYPHS[ch.upper()].ljust(6,'0')
         bits=[int(r,16) if isinstance(r,str) else r for r in rows]

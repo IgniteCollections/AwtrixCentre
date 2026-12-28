@@ -56,7 +56,9 @@ class PixelLayout(unittest.TestCase):
         for ch in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789khm':
             cols=pixels.columns(ch,123)
             self.assertEqual([y for y in range(8) if any(col[y] for col in cols)],list(range(1,7)),ch)
-        for symbol in ('AAPL','600519.SH','ABCDEFGH'):
+        for ch in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789':
+            self.assertEqual(len(pixels.columns(ch,123,compact=True)),3)
+        for symbol in ('AAPL','600519.SH','ABCDEFGH','VW','AAAA','WWWWWWWW'):
             left,start=c.ticker.symbol_pixels(symbol)
             self.assertFalse(any(left[start-1::32]))
             for y in (1,6):
