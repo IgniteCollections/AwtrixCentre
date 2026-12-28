@@ -1,6 +1,6 @@
 FROM python:3.12-alpine
 LABEL org.opencontainers.image.source="https://github.com/IgniteCollections/AwtrixCentre" \
-      org.opencontainers.image.version="0.4.0" \
+      org.opencontainers.image.version="0.4.1" \
       org.opencontainers.image.description="Local AWTRIX 2 dashboard, Home Assistant and shared catalogs"
 WORKDIR /app
 COPY centre.py ./

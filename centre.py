@@ -167,12 +167,21 @@ class HostStateError(ValueError):
 
 
 def basic(cfg, field):
-    # This Host occasionally returns empty or non-JSON HTTP 200 responses.
-    # Retry only idempotent reads, never a notification.
-    for delay in (0, 0.35, 1.1):
+    # Host 2045 sometimes replies HTTP 200 with a run of empty bodies.
+    # Only extend the read budget for fast empty responses. Never replay notify.
+    start=time.monotonic()
+    empty=False
+    for attempt,delay in enumerate((0, .2, .35, .4, .4, .4, .5, .5)):
+        if attempt>=3 and (not empty or time.monotonic()-start+delay>3):
+            break
+        empty=False
         time.sleep(delay)
         try:
-            result = json.loads(host(cfg,'basics',{'get':field}))
+            raw=host(cfg,'basics',{'get':field})
+            empty=not raw.strip()
+            if empty:
+                continue
+            result=json.loads(raw)
             if isinstance(result,dict) and result:
                 return result
         except (OSError,ValueError):
@@ -711,7 +720,7 @@ def cycle():
                             send(cfg,card,result)
                 except Exception as exc:
                     LOG.record('cycle',True)
-                    STATUS['error']=str(exc) if type(exc) is ValueError else 'Host 未确认 · '+type(exc).__name__
+                    STATUS['error']=str(exc) if type(exc) in (ValueError,HostStateError) else 'Host 未确认 · '+type(exc).__name__
                 break
         deadline=time.monotonic()+cfg['interval']
 

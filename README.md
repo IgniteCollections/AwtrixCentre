@@ -11,7 +11,7 @@
 docker compose -f compose.hub.yaml up -d
 ```
 
-[公开镜像](https://hub.docker.com/r/zsw12abc/awtrixcentre) 支持 Linux amd64 和 arm64。默认固定版本 `zsw12abc/awtrixcentre:0.4.0`。打开[连接设置](http://127.0.0.1:7082/#settings) 完成配置。
+[公开镜像](https://hub.docker.com/r/zsw12abc/awtrixcentre) 支持 Linux amd64 和 arm64。默认固定版本 `zsw12abc/awtrixcentre:0.4.1`。打开[连接设置](http://127.0.0.1:7082/#settings) 完成配置。
 
 三种安装方式任选其一。从已有部署切换时先备份 /data，沿用原来的项目名和 settings 卷，避免同时运行两个实例。
 
