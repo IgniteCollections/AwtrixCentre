@@ -43,3 +43,5 @@
 [AC-19 共享目录和 GHCR](changes/AC-19-modify-distribution/brief.md) 拆分插件与图标分发，增加保留配置升级、自动检查与镜像发布。
 
 [AC-20 修复时钟独占轮播](changes/AC-20-fix-rotation/brief.md) 处理旧 Host 连续空响应。
+
+[AC-21 V0.5 像素规范](changes/AC-21-modify-pixels/brief.md) 所有插件共用六行绘制区和单位字模。

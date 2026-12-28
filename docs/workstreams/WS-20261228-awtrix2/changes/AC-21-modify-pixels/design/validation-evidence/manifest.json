@@ -1,0 +1,10 @@
+{
+  "commit":"2cc24729a932ad327fe3e0816f74fa1e5ad36fe6",
+  "journey":"AC-UI-19","version":1,"profile":"AWTRIX 2 32×8 RGB565",
+  "archive":"AwtrixCentre/PER-782","reference":"../reference.svg",
+  "sample":"20261228-184232/spec.png",
+  "steps":["pass: battery margins","pass: hollow degree ring","pass: fixed label and scrolling numbers","pass: hardware display packets"],
+  "runs":["20261228-183509","20261228-184203","20261228-184624"],
+  "deviations":["Panel bitmap render instead of browser screenshot. Raw device traffic not retained."],
+  "failures":["Original layout failed margin checks. First preview had short ticker labels. Both corrected."]
+}
