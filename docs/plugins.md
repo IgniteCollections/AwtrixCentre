@@ -94,7 +94,7 @@ ha-entity 的本地实例接受 icon（auto、none 或图标库中的标识）�
 
 保留内置标识 btc-usd，0.2.0 清单使用 crypto_usd 绑定。升级应用后，已安装的旧卡默认只显示 BTC。已卸载的插件不自动重装。新卡实例可配置 symbols、decimals、palette、upColor、downColor 以及 middle。平台负责查价与点阵渲染，第三方清单不能调用这一专用适配器。详见[配置指南](coins.md)。
 
-## V0.5 试用版的 32×8 点阵规范
+## V0.5 的 32×8 点阵规范
 
 插件提供数值、显示模板、单位和颜色，AwtrixCentre 在本地排版。清单继续使用 ASCII。温度模板可写 `{value}C` 或 `{value}F`，用数值结尾的 C 和 F 自动配上空心度号。HA 的单位栏也接受 °C、°F、℃ 和 ℉。天气卡将华氏温度换算为摄氏度，普通实体保持源单位。
 
