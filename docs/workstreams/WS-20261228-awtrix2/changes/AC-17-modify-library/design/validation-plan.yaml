@@ -1,0 +1,5 @@
+journey: AC-UI-16
+version: 1
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+evidence: validation-evidence/manifest.json

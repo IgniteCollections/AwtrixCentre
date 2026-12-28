@@ -1,0 +1,8 @@
+mode: Operate
+goal: 管理轮播与导入设备图标
+reference: reference.png 是原版数据和区域参考，视觉按用户指定替换
+priority: [真实点阵, 轮播, 插件, 状态, 日志, 搜索试显导入]
+reuse: [实体编辑器, 行情表, 试显协议]
+viewport: [1487,1058]
+adapt: 窄屏折叠为单栏，主题跟随系统
+preserve: AWTRIX 3 离线

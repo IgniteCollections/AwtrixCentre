@@ -1,0 +1,14 @@
+{
+  "tickets":["PER-775","PER-776"],
+  "baseCommit":"24c9712",
+  "journey":"AC-UI-16",
+  "version":1,
+  "profile":"desktop-standard",
+  "viewports":[[1487,1058],[390,844]],
+  "testRun":"20261228-171650",
+  "browserRun":"20261228-171841",
+  "liveRun":"20261228-171703",
+  "screenshots":["home.png","home-dark.png","library.png","dark.png","picker.png","mobile-dialog.png","mobile-icons.png","mobile-dashboard.png","market.png","stocks.png","settings.png","logs.png"],
+  "deviations":["Screenshots use synthetic fixtures. A single imported pattern is sent for device verification."],
+  "failures":["Initial sidebar intercepted first-column clicks. Fixed sticky header origin.","Narrowed ambiguous test label to button role.","Removed asynchronous colour transition during appearance switching."]
+}

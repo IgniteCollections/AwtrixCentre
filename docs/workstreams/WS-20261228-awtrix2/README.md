@@ -35,3 +35,5 @@
 [AC-15 多代码自选管理](changes/AC-15-modify-watchlists/brief.md) 改用逐项添加、批量校验、调整顺序和单项编辑。
 
 [AC-16 行情编辑器和设备图标](changes/AC-16-modify-plugin-editor/brief.md) 按代码设置显示内容与配色，预览 32×8 点阵，导入并试显设备图标。
+
+[AC-17 开源图库和全站改版](changes/AC-17-modify-library/brief.md) 集成 Open Iconic、试显导入和跟随系统外观。

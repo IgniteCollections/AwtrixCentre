@@ -4,18 +4,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AwtrixCentre · 屏幕轮播</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/console.css">
 <header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong>
 <nav aria-label="管理页面">
 <a href="#dashboard"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M12 18v3"/></svg>屏幕轮播</a>
 <a href="#market"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>插件市场</a>
+<a href="#icons"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 16l6-6 6 6 3-3 3 3M16 7h1v1h-1z"/></svg>像素图库</a>
 <a href="#logs"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M1 5h.1M1 12h.1M1 19h.1"/></svg>运行日志</a>
 <a href="#settings"><svg viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>连接设置</a>
 </nav>
+<select id="theme" aria-label="界面外观"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
 <select id="target" aria-label="切换设备"><option value="2">AWTRIX 2</option><option value="3">AWTRIX 3 · 离线</option></select>
 </div></header>
 <aside id="offline" hidden>AWTRIX 3 仅离线预览，轮播与日志来自 AWTRIX 2。切回 AWTRIX 2 后可编辑。</aside>
 <main id="dashboard">
-<div class="bar pageTitle"><h1>屏幕轮播</h1><span id="online" role="status">检查连接中</span></div>
+<div class="bar pageTitle"><h1>屏幕轮播</h1><div class="signals"><span id="online" role="status">检查连接中</span><a href="#settings" id="haState"></a></div></div>
 <div class="grid">
 <section>
 <article>
@@ -33,8 +36,30 @@
 <section class="queue"><div class="bar"><h2>轮播列表</h2><button id="add" class="dark">＋ 添加插件</button></div>
 <small id="summary"></small><div id="list"></div></section>
 </div>
-<section class="panel"><div class="bar"><h2>最近活动</h2><a href="#logs">全部日志 →</a></div><div id="recent"></div></section>
+<div class="below"><section class="panel"><div class="bar"><h2>已安装插件</h2><a href="#market">插件市场 →</a></div><div id="shortcuts"></div></section>
+<section class="panel"><div class="bar"><h2>最近活动</h2><a href="#logs">全部日志 →</a></div><div id="recent"></div></section></div>
 </main>
+<main id="icons" hidden>
+<div class="pageTitle bar"><h1>像素图库</h1><span id="inventory"></span></div>
+<div id="libraryMount">
+<section id="library">
+<div class="libraryMain">
+<div class="libraryTools"><input type="search" id="iconQuery" aria-label="搜索开源图标" placeholder="搜索电池、天气、WiFi…"><select id="family" aria-label="筛选图标"><option value="">全部分类</option><option>设备</option><option>天气</option><option>生活</option><option>影音</option><option>数据</option><option>方向</option><option>其他</option><option>已导入</option></select></div>
+<div class="bar"><h2 id="setTitle">Open Iconic</h2><small id="matches" role="status"></small></div>
+<div id="gallery" aria-label="开源像素图标"></div>
+<small>Open Iconic 1.1.1 · © 2014 Waybury · <a href="/open-iconic-LICENSE.txt" target="_blank" rel="noopener">MIT 许可</a></small>
+</div>
+<div class="proof">
+<div class="bar"><h2 id="artName">点阵预览</h2><span>32 × 8</span></div>
+<canvas width="512" height="128" id="proofScreen" aria-label="图标与示例读数 88%"></canvas>
+<small id="artMeta"></small>
+<label>图标颜色<input type="color" id="artColor" value="#42dbff"></label>
+<div id="swatches"></div>
+<div class="libraryActions"><button id="tryArt">设备试显</button><button id="keepArt" class="dark">一键导入</button></div>
+<small id="artHint">试显会在 AWTRIX 2 上显示图标和示例读数 88%，约 5 秒。</small>
+<p id="artStatus" role="status"></p>
+</div></section></div></main>
+<dialog id="artDialog" aria-label="选择像素图标"><div class="bar"><h2>像素图库</h2><button id="dismissArt">返回编辑</button></div></dialog>
 <main id="settings" hidden>
 <div class="pageTitle"><h1>连接设置</h1></div>
 <div class="grid"><form id="connect">
@@ -141,7 +166,7 @@
 <div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
 <div class="haHead"><b>设备图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
 <div id="iconTools">
-<div class="iconSearch"><input id="filterIcons" type="search" aria-label="搜索设备图标" placeholder="搜索设备图标"><button id="openImport" type="button">导入图标</button></div>
+<div class="iconSearch"><input id="filterIcons" type="search" aria-label="搜索设备图标" placeholder="搜索设备图标"><button type="button" id="browseArt">像素图库</button><button id="openImport" type="button">本地导入</button></div>
 <div id="iconImport" hidden>
 <label id="dropIcons">选择或拖入 PNG、GIF 文件<input type="file" id="iconFiles" multiple accept="image/png,image/gif"></label>
 <small>推荐 8×8，可批量导入。大图按像素采样，GIF 只取首帧。每张最多 256 KB。</small>
@@ -201,5 +226,6 @@
 <script src="/app.js"></script>
 <script src="/watchlist.js"></script>
 <script src="/icon-import.js"></script>
+<script src="/library.js"></script>
 <script src="/market.js"></script>
 </html>
