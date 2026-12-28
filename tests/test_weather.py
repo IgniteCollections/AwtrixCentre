@@ -26,7 +26,7 @@ class Weather(unittest.TestCase):
         for temp in (-42.2,-0.5,0,9.9,35.5):
             pixels,_=self.render('rainy',temp)['frames'][0]
             self.assertFalse(any(pixels[9::32]))
-            self.assertTrue(any(pixels[10:32]))
+            self.assertTrue(any(pixels[42:64]))
         for condition in ('unknown','unavailable'):
             with self.assertRaises(ValueError):
                 self.render(condition)

@@ -280,7 +280,7 @@ def validate(card, cfg=None):
                              isinstance(art['id'],str) and re.fullmatch('[a-z0-9-]{1,48}',art['id']),
                              '自动图标无效')
             icons.check(art['pixels'])
-        if not isinstance(card.get('unit',''),str) or not re.fullmatch(r'[ -~]{0,12}',card.get('unit','')):
+        if not isinstance(card.get('unit',''),str) or not re.fullmatch(r'[ -~°℃℉]{0,12}',card.get('unit','')):
             raise ValueError('单位最多 12 个英文字符或符号')
     tpl = card.get('template',plugin['display']['template'])
     if len(tpl)>64 or not re.fullmatch(r'[^{}]*\{value\}[^{}]*',tpl):
@@ -364,10 +364,10 @@ def render(cfg, card, cache):
     text=card.get('template',style['template']).replace('{value}',value)
     if card['plugin']=='weather':
         condition=select(state,'').lower()
-        extra['frames']=[weather.frame(condition,value)]
+        extra['frames']=weather.frames(condition,value)
         text=condition.upper().replace('-',' ')+' '+text if condition.isascii() else text
     text=' '.join(text.split())[:80]
-    if not text or not text.isascii():
+    if not text or not re.fullmatch(r'[ -~°℃℉]+',text):
         raise ValueError('原屏不支持该字符，请设置英文映射')
     color=style['color']
     if card['plugin']=='ha-entity':
@@ -383,6 +383,8 @@ def render(cfg, card, cache):
             frames=entity.frames(name,text,color,pixels)
             if frames:
                 extra.update(frames=frames,icon=name)
+    if 'frames' not in extra:
+        extra['frames']=entity.frames(None,text,color)
     now=time.time()
     return dict(text=text,color=color,source=source,updated=int(now),**extra,
                 until=now+plugin['maxAgeSeconds'],next=now+plugin['refreshSeconds'])
