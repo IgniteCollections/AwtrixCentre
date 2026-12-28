@@ -22,13 +22,14 @@ let lastText='',width=0,pixels,color,offset=0
 let offline=false
 function chooseModel(isOffline){
   offline=isOffline
+  window.dispatchEvent(new Event('iconsupdated'))
   hardwareUI()
   $('offline').hidden=!offline
   $('matrixLabel').textContent=offline?'AWTRIX 3 · 离线':'32 × 8 LED'
   $('add').disabled=offline
   $('connect').inert=offline
   $('connect').classList.toggle('readonly',offline)
-  for(const btn of document.querySelectorAll('.toggle,.remove,#catalog button,#import,#reload'))btn.disabled=offline
+  for(const btn of document.querySelectorAll('.toggle,.remove,.quick,#catalog button,#import,#reload'))btn.disabled=offline
   lastText=''
   selectCard()
 }
@@ -118,6 +119,18 @@ async function refresh(){
   hardwareUI()
   if($('editor').open)drawQuotes()
   if(changed) window.dispatchEvent(new Event('registrychange'))
+  $('haState').textContent='HA 事件 · '+(stream[state.status.events]||'未启用')
+  if(changed){
+    $('shortcuts').replaceChildren()
+    for(const p of Object.values(state.installed)){
+      const button=node('button','quick','')
+      button.append(iconFor(p.id),node('span','',p.name),node('small','','配置'))
+      button.disabled=offline
+      button.onclick=()=>edit(state.cards.find(c=>c.plugin===p.id),p.id)
+      $('shortcuts').append(button)
+    }
+  }
+  window.dispatchEvent(new Event('iconsupdated'))
   $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
   $('online').className=state.status.online?'ok':''
   $('error').textContent=state.status.error||state.status.pushError||''
