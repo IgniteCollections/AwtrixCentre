@@ -73,9 +73,12 @@
 <dialog id="editor">
 <form id="card">
 <div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
-<label>插件<select id="plugin"><option value="ha-entity">HomeAssistant助手</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
+<div id="editIdentity"><label>插件<select id="plugin"><option value="ha-entity">HomeAssistant助手</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
 <label>显示名称<input id="name" required maxlength="40"></label>
+</div>
 <div id="stockFields" hidden>
+<section class="watchColumn">
+<div class="watchHead"><h3>轮播顺序</h3><span id="symbolCount"></span></div>
 <div id="watch">
 <div class="watchHead"><label for="symbols" id="symbolLabel">添加股票</label><button type="button" id="stopEdit" hidden>取消修改</button></div>
 <div class="addLine">
@@ -87,13 +90,25 @@
 <div id="fastSymbols" role="group" aria-label="快捷添加"></div>
 <div class="watchNote"><span id="symbolNotice" role="status"></span><button type="button" id="undoSymbol" hidden>撤销删除</button></div>
 </div>
-<div class="watchHead"><b>轮播顺序</b><span id="symbolCount"></span></div>
+<div class="quoteColumns" aria-hidden="true"><span>序</span><span>代码</span><span>价格</span><span id="changeTitle">涨跌幅</span><span>显示</span><span>操作</span></div>
 <ol id="quotes" aria-label="已选代码"></ol>
+</section>
+<section class="inspector">
+<div class="bar"><h3 id="selectedKey">选择代码</h3><span id="previewKind"></span></div>
+<canvas id="watchMatrix" width="640" height="160" aria-label="所选行情的点阵预览"></canvas>
+<small id="quoteSource" role="status"></small>
+<div id="individual">
+<div class="bar"><b>单项显示</b><button type="button" id="resetStyle">恢复默认</button></div>
+<div id="fieldModes" role="group" aria-label="显示内容"><button type="button" data-mode="both">价格和涨跌幅</button><button type="button" data-mode="price">仅价格</button><button type="button" data-mode="change">仅涨跌幅</button></div>
+<div class="itemColors"><label>价格颜色<input type="color" value="#ffffff" id="itemPrice"></label>
+<label>涨跌配色<select id="itemPalette"><option value="">跟随整组</option><option value="green-up">绿涨红跌</option><option value="red-up">红涨绿跌</option></select></label></div>
+</div>
+<details id="groupStyle"><summary>整组显示设置</summary>
 <div id="coinHelp" hidden>
 <label>价格小数位<select id="coinDecimals"><option value="">自动 · 按币价调整</option>
 <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
 </div>
-<label>涨跌配色<select id="palette">
+<label>整组涨跌配色<select id="palette">
 <option value="market">按市场 · A 股红涨，美股和澳股绿涨</option>
 <option value="red-up">红涨绿跌</option>
 <option value="green-up">绿涨红跌</option>
@@ -106,6 +121,8 @@
 
 <small id="coinTime" hidden>按填写顺序轮播美元价格与过去 24 小时涨跌幅，每 2 分钟刷新。没有专属图标时显示币种代码。行情可能延迟。</small>
 <small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
+</details>
+</section>
 </div>
 <div id="batteryPanel" hidden>
 <label>电池显示方式<select id="batteryMode">
@@ -123,8 +140,18 @@
 <div class="haHead"><b>选择设备</b><button type="button" id="syncHA">刷新目录</button></div>
 <div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
 <div class="haHead"><b>设备图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
+<div id="iconTools">
+<div class="iconSearch"><input id="filterIcons" type="search" aria-label="搜索设备图标" placeholder="搜索设备图标"><button id="openImport" type="button">导入图标</button></div>
+<div id="iconImport" hidden>
+<label id="dropIcons">选择或拖入 PNG、GIF 文件<input type="file" id="iconFiles" multiple accept="image/png,image/gif"></label>
+<small>推荐 8×8，可批量导入。大图按像素采样，GIF 只取首帧。每张最多 256 KB。</small>
+<div id="pendingIcons"></div>
+<button type="button" id="storeIcons" class="dark" disabled>保存到图标库</button>
+</div>
+<div id="iconStatus" role="status"></div>
+</div>
 <div id="iconGrid" role="group" aria-label="设备图标"></div>
-<label>显示信息<select id="pickEntity"></select></label>
+<button type="button" id="removeIcon" hidden>移除选中图标</button><label>显示信息<select id="pickEntity"></select></label>
 <small id="directoryNote" role="status"></small>
 </div>
 <label id="entityRow">搜索或输入实体 ID<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
@@ -167,11 +194,12 @@
 <small>上传至本地，单个文件最多 256 KB。设备试听前请把音效包的 MP3 目录合并到 DFPlayer 存储卡，先核对同名文件。设备按编号播放，不能无线写卡。</small>
 <small id="audioNote" role="status"></small>
 </details>
-<p id="warning" role="alert"></p>
-<button class="dark wide">保存到轮播</button>
+<div class="editorFoot"><p id="warning" role="alert"></p>
+<button class="dark wide">保存到轮播</button></div>
 </form>
 </dialog>
 <script src="/app.js"></script>
 <script src="/watchlist.js"></script>
+<script src="/icon-import.js"></script>
 <script src="/market.js"></script>
 </html>

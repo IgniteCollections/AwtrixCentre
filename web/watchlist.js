@@ -9,9 +9,14 @@ const presets={
   coin:['BTC','ETH','SOL','XRP','DOGE','LTC']
 }
 const venueOf=s=>s.endsWith('.AX')?'AU':/\.(SH|SZ|BJ)$/.test(s)?'CN':'US'
-function resetWatch(symbols){
+function resetWatch(symbols,card){
+  stopPreview()
+  $('groupStyle').open=false
   const coins=$('plugin').value==='btc-usd'
   watch={items:[...(symbols||[coins?'BTC':'AAPL'])],coins,edit:-1,busy:false}
+  watch.selected=watch.items[0]
+  watch.styles=structuredClone(card?.styleBySymbol||{})
+  watch.modes={...card?.displayBySymbol}
   $('symbols').value=''
   $('venue').value='auto'
   $('undoSymbol').hidden=true
@@ -72,6 +77,7 @@ function applySymbols(raw,normalized,typed){
     items.splice(0,items.length,...next)
     added.push(key)
   }
+  if(added.length)watch.selected=added.at(-1)
   if(edit>=0&&added.length)resetEntry()
   else if(typed)$('symbols').value=rejected.join(', ')
   const notes=[]
@@ -155,6 +161,7 @@ function changeItem(index,action){
       $('symbols').focus()
       return
     }
+    watch.selected=key
     watch.edit=index
     $('symbols').value=key
     $('venue').value='auto'
@@ -173,6 +180,7 @@ function changeItem(index,action){
     $('undoSymbol').hidden=false
     watchMessage('已移除 '+key)
   }else{
+    watch.selected=key
     target+=action==='上移'?-1:1
     items.splice(target,0,key)
     watchMessage(key+' 已移至第 '+(target+1)+' 位')
@@ -186,54 +194,151 @@ function changeItem(index,action){
     row.scrollIntoView({block:'nearest'})
   }else $('symbols').focus()
 }
+const modes={both:'两项',price:'价格',change:'涨跌幅'}
+const pathsForAction={上移:'M5 12l7-7 7 7M12 5v15',下移:'M5 12l7 7 7-7M12 19V4',修改:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',删除:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}
 function makeQuote(key,index){
   const row=node('li','quote','')
   const badge=watch.coins?'USD':{AU:'澳股',CN:'A 股',US:'美股'}[venueOf(key)]
-  const name=node('div','quoteName','')
-  name.append(node('b','',key),node('span','venueTag',badge))
+  const pick=node('button','pickQuote','')
+  pick.type='button'
+  pick.setAttribute('aria-label','预览 '+key)
+  const name=node('span','quoteName','')
+  name.append(node('b','',key),node('small','',badge))
+  pick.append(node('span','position',String(index+1).padStart(2,'0')),name,node('span','price',''),node('span','delta',''),node('span','modeText',''))
+  pick.onclick=()=>{
+    watch.selected=key
+    drawQuotes()
+    if(matchMedia('(max-width:850px)').matches)document.querySelector('.inspector').scrollIntoView({block:'nearest'})
+  }
   const tools=node('div','quoteTools','')
-  for(const [action,label] of [['上移','↑'],['下移','↓'],['修改','修改'],['删除','×']]){
-    const b=node('button','',label)
+  for(const [action,path] of Object.entries(pathsForAction)){
+    const b=node('button','','')
     b.type='button'
     b.title=action+' '+key
     b.setAttribute('aria-label',b.title)
     b.dataset.action=action
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
     b.onclick=()=>changeItem(index,action)
     tools.append(b)
   }
-  row.append(node('span','position',String(index+1).padStart(2,'0')),name,tools,node('div','quoteValue',''))
+  row.append(pick,tools)
   return row
 }
 function drawQuotes(){
   $('colors').hidden=$('palette').value!=='custom'
   if(!isMarket($('plugin').value)||!watch)return
   const {items,coins}=watch
+  if(!items.includes(watch.selected))watch.selected=items[0]
   const list=$('quotes')
   $('symbolCount').textContent=items.length+' 项 · 合计 '+occupied(items)+' / 20'
   const signature=JSON.stringify([coins,items])
   if(list.dataset.keys!==signature||!list.childElementCount){
     list.dataset.keys=signature
     list.replaceChildren(...items.map(makeQuote))
-    if(!items.length)list.append(node('li','emptyWatch','还没有代码，输入或点选上方选项添加'))
+    if(!items.length)list.append(node('li','emptyWatch','输入代码或点选上方选项，开始安排轮播'))
   }
   items.forEach((key,i)=>{
     const row=list.children[i]
-    row.classList.toggle('editing',watch.edit===i)
-    for(const b of row.querySelectorAll('button')){
+    const current=key===watch.selected
+    row.classList.toggle('selected',current)
+    row.querySelector('.pickQuote').setAttribute('aria-pressed',String(current))
+    for(const b of row.querySelectorAll('.quoteTools button')){
       b.disabled=watch.edit>=0||(i===0&&b.dataset.action==='上移')||(i===items.length-1&&b.dataset.action==='下移')
     }
-    const body=row.querySelector('.quoteValue')
-    body.replaceChildren()
     const q=(coins?state.coinQuotes:state.quotes)?.[key]
-    if(q?.price&&q.until*1000>Date.now()){
-      const delta=node('b','',q.change)
-      paintChange(delta,q)
-      const stamp=new Date(q.updated*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
-      const time=new Date(q.asOf*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
-      const stale=!coins&&Date.now()-q.asOf*1000>86400000
-      body.append(node('span','',q.currency+' '+q.price),delta,
-        node('small','',(q.source||'行情')+(coins?' · 24h':'')+(q.asOf?' · 报价 '+time:'')+' · 抓取 '+stamp+(stale?' · 非当日报价':'')))
-    }else body.append(node('small','',q?.error||'保存后获取报价'))
+    const fresh=q?.price&&q.until*1000>Date.now()
+    const price=row.querySelector('.price')
+    const delta=row.querySelector('.delta')
+    price.textContent=fresh?q.price:q?.error?'暂无报价':q?'等待更新':'保存后获取'
+    price.title=fresh?q.currency+' '+q.price:(q?.error||'保存后自动获取报价')
+    price.classList.toggle('pending',!fresh)
+    delta.className='delta'
+    delta.textContent=fresh?q.change:'—'
+    if(fresh)paintChange(delta,q,watch.styles[key]?.palette)
+    row.querySelector('.modeText').textContent=modes[watch.modes[key]||'both']
+  })
+  updateInspector()
+}
+let sequenceID=0,previewTimer,previewKey
+function stopPreview(){
+  clearTimeout(previewTimer)
+  previewKey=null
+  sequenceID++
+}
+$('editor').addEventListener('close',stopPreview)
+function paintFrame(pixels){
+  const ctx=$('watchMatrix').getContext('2d')
+  ctx.clearRect(0,0,640,160)
+  pixels.forEach((v,i)=>{
+    ctx.fillStyle=v?'rgb('+previewRGB(v).join(',')+')':'#243338'
+    ctx.beginPath()
+    ctx.arc((i%32)*20+10,Math.floor(i/32)*20+10,7.7,0,2*Math.PI)
+    ctx.fill()
   })
 }
-for(const id of ['palette','upColor','downColor'])$(id).oninput=drawQuotes
+async function updateInspector(){
+  const key=watch.selected
+  const mode=watch.modes[key]||'both'
+  const style=watch.styles[key]||{}
+  $('individual').hidden=!key
+  $('selectedKey').textContent=key||'点阵预览'
+  $('itemPrice').value=style.priceColor||'#ffffff'
+  $('itemPalette').value=style.palette||''
+  $('itemPrice').disabled=mode==='change'
+  $('itemPalette').disabled=mode==='price'
+  for(const b of $('fieldModes').children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
+  const q=(watch.coins?state.coinQuotes:state.quotes)?.[key]
+  const options={plugin:$('plugin').value,symbol:key,mode,style,palette:$('palette').value,
+    upColor:$('upColor').value,downColor:$('downColor').value,decimals:watch.coins&&$('coinDecimals').value!==''?Number($('coinDecimals').value):null}
+  const signature=JSON.stringify([options,q?.updated,q?.error,q?.until*1000>Date.now()])
+  if(signature===previewKey)return
+  stopPreview()
+  const id=sequenceID
+  previewKey=signature
+  paintFrame(Array(256).fill(0))
+  $('quoteSource').textContent=key?'':'选择一行预览屏幕显示效果'
+  $('previewKind').textContent=key?'正在生成…':''
+  if(!key)return
+  try{
+    const data=await api('market-preview',options)
+    if(id!==sequenceID)return
+    $('previewKind').textContent=data.sample?'示例 · 非实时报价':'点阵预览'
+    const stamp=n=>new Date(n*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+    $('quoteSource').textContent=data.sample?(q?.error||(q?'等待有效报价，当前仅演示排版。':'保存后获取报价，当前仅演示排版。')):
+      [q?.source||'行情',q?.currency,q?.asOf?'报价 '+stamp(q.asOf):'',q?.updated?'抓取 '+stamp(q.updated):'',
+       !watch.coins&&q?.asOf&&Date.now()-q.asOf*1000>86400000?'非当日报价':''].filter(Boolean).join(' · ')
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const holds=data.frames.filter(([,ms])=>ms>=800)
+    const frames=reduce?holds:data.frames
+    function show(i){
+      if(id!==sequenceID)return
+      const [pixels,ms]=frames[i]
+      paintFrame(pixels)
+      if(frames.length>1)previewTimer=setTimeout(()=>show((i+1)%frames.length),reduce?2200:ms)
+    }
+    show(Math.max(0,frames.findIndex(([,ms])=>ms>=800)))
+  }catch(e){
+    if(id===sequenceID){
+      $('previewKind').textContent='预览不可用'
+      $('quoteSource').textContent=e.message
+    }
+  }
+}
+$('fieldModes').onclick=e=>{
+  if(!e.target.dataset.mode)return
+  watch.modes[watch.selected]=e.target.dataset.mode
+  drawQuotes()
+}
+$('resetStyle').onclick=()=>{
+  delete watch.modes[watch.selected]
+  delete watch.styles[watch.selected]
+  drawQuotes()
+}
+for(const [id,property] of [['itemPrice','priceColor'],['itemPalette','palette']]){
+  $(id).onchange=()=>{
+    const key=watch.selected
+    watch.styles[key]={...watch.styles[key],[property]:$(id).value}
+    drawQuotes()
+  }
+}
+for(const id of ['palette','upColor','downColor','coinDecimals'])$(id).onchange=drawQuotes

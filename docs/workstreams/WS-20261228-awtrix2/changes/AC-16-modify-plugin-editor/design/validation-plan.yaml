@@ -1,0 +1,5 @@
+journey: AC-UI-15
+version: 1
+profile: desktop-standard
+viewports: [[1487,1058],[390,844],[1280,900],[320,740]]
+steps: [多项行情, 预览调序, 保存重开, 图标导入验证, 移动布局]

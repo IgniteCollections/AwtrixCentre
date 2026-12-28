@@ -1,0 +1,17 @@
+{
+  "ticket":"PER-773",
+  "related":"PER-771",
+  "baseCommit":"e9eb52a",
+  "journey":"AC-UI-15",
+  "version":1,
+  "profile":"desktop-standard",
+  "viewports":[[1487,1058],[390,844],[1280,900],[320,740]],
+  "testRun":"20261228-170009",
+  "browserRun":"20261228-165444",
+  "liveRun":"20261228-165745",
+  "designRun":"20261228-165450",
+  "screenshots":["stocks.png","stocks-draft.png","stocks-mobile.png","coins.png","coins-mobile.png","icons.png","small.png"],
+  "steps":{"markets":"pass","duplicates":"pass","invalid":"pass","move":"pass","remove":"pass","undo":"pass","reopen":"pass","paste":"pass","limit":"pass","cancel":"pass","individualStyles":"pass","iconUpload":"pass"},
+  "deviations":["Local fixture data for screenshots. Static GIF first frame only."],
+  "failures":["Initial preview started with a partial price. Updated to start at the first readable hold.","Impeccable detector reported a legacy device shadow overridden later in the stylesheet."]
+}
