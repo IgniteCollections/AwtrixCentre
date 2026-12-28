@@ -1,0 +1,5 @@
+id: AC-UI-17
+version: 1
+profile: desktop-standard
+precondition: 隔离 HA 目录
+steps: [打开助手, 选择设备, 核对推荐, 保存重开, 修改图标, 恢复自动, 改变显示字段]
