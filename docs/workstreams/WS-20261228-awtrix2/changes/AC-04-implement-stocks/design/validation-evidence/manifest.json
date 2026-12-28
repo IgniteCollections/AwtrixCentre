@@ -7,5 +7,6 @@
   "screenshots":["stocks.png","mobile.png"],
   "steps":{"install":"pass","inputValidation":"pass","deduplication":"pass","reload":"pass","multiMarketQuotes":"pass","hostDelivery":"pass","defaultExample":"pass","preserveCards":"pass"},
   "deviations":["1487x1058 and 390x1050 for full dialog views","Added quote time and source","Device screenshots retained only in private QA archive"],
-  "failures":[]
+  "failures":[],
+  "fixedTicker":{"commit":"60235c712735af1e644570ca022e8a3f523499a7","browserRun":"20261228-142108","hardwareRun":"20261228-141739","screenshots":["price.png","percent.png"],"fixedSymbol":"pass","matchedFrames":5}
 }
