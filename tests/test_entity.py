@@ -23,7 +23,7 @@ class HA(unittest.TestCase):
             self.assertEqual(len(pixels),256)
             self.assertIn(c.ticker.rgb565('#ff8800'),pixels)
         self.assertEqual(entity.icon_name({'entity':'sensor.x'},{'attributes':{'device_class':'battery'}}),'battery')
-        self.assertEqual(entity.frames('light','abc@home','#ffffff'),[])
+        self.assertTrue(entity.frames('light','abc@home','#ffffff'))
         self.assertGreater(len(entity.frames('home','VERY LONG TEXT','#ff0000')),1)
 
     def test_rules(self):

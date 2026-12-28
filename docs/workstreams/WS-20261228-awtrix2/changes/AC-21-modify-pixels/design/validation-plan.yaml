@@ -1,0 +1,4 @@
+journey: AC-UI-19
+version: 1
+profile: AWTRIX 2 32×8 RGB565
+evidence: validation-evidence/manifest.json

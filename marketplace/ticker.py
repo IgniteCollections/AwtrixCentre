@@ -1,71 +1,28 @@
 """AWTRIX 2 ticker, drawn in the panel's native 32 x 8 coordinates."""
 import json
 
-W, H = 32, 8
-# Five rows of three bits per character.
-FONT = {
-    'A':'25755','B':'65656','C':'34443','D':'65556','E':'74647',
-    'F':'74644','G':'34553','H':'55755','I':'72227','J':'11152',
-    'K':'55655','L':'44447','M':'57755','N':'57775','O':'25552',
-    'P':'65644','Q':'75573','R':'65655','S':'34216','T':'72222',
-    'U':'55557','V':'55552','W':'55775','X':'55255','Y':'55222','Z':'71247',
-    '0':'75557','1':'26227','2':'71747','3':'71717','4':'55711',
-    '5':'74717','6':'74757','7':'71122','8':'75757','9':'75717',
-    '+':'02720','-':'00700','%':'51245','.':'00002'
-}
-SMALL = dict(zip('0123456789',['757','622','347','737','571','643','477','712','777','771']))
+from . import pixels
+from .pixels import W, H
+
 CYAN, WHITE, GREEN, RED = 0x3EFF, 0xFFFF, 0x27ED, 0xFA08
-
-
-def glyph(buf, ch, x, y, ink, small=False):
-    rows = SMALL.get(ch) if small else None
-    if not rows:
-        rows = FONT[ch]
-        if small:
-            rows = rows[0::2]
-    for dy, row in enumerate(rows):
-        for dx in range(3):
-            if int(row) & (4 >> dx):
-                buf[(y+dy)*W+x+dx] = ink
 
 
 def symbol_pixels(symbol):
     label = symbol.split('.')[0]
     buf = [0]*(W*H)
-    if len(label) <= 4:
-        for i,ch in enumerate(label):
-            x = i*4
-            glyph(buf,ch,x,1,CYAN)
-        return buf, 16
-    split = (len(label)+1)//2
-    for y, part in ((0,label[:split]),(5,label[split:])):
-        for i,ch in enumerate(part):
-            glyph(buf,ch,i*4,y,CYAN,True)
-    return buf, 4*split
-
-
-# Each hex digit describes one row of a four-column, seven-pixel glyph.
-DIGITS = {
-    '0':'6999996', '1':'2622227', '2':'691248f', '3':'e11611e',
-    '4':'1399f11', '5':'f88e11e', '6':'688e996', '7':'f112244',
-    '8':'6996996', '9':'6997116', '+':'0027200', '-':'000f000',
-    '.':'00000cc',
-}
+    # Four columns per letter including the gutter. For 7–8 glyphs alternate
+    # cyan/white on a tight grid to keep all symbols fixed and a clear gutter.
+    tight=len(label)>6
+    step=3 if tight else 4
+    for i,ch in enumerate(label):
+        ink=WHITE if tight and i%2 else CYAN
+        for x,column in enumerate(pixels.columns(ch,ink,compact=True),i*step):
+            buf[x::W]=column
+    return buf,max(16,len(label)*step+int(tight))
 
 
 def strip(value, ink):
-    columns = []
-    for ch in value:
-        if columns:
-            columns.append([0]*H)
-        if ch == '%':
-            for mask in (0x62, 0x64, 0x08, 0x13, 0x23):
-                columns.append([ink if mask & (64 >> y) else 0 for y in range(H-1)] + [0])
-            continue
-        for x in range(2 if ch == '.' else 4):
-            columns.append([ink if int(row,16) & (8 >> x) else 0
-                            for row in DIGITS[ch]] + [0])
-    return columns
+    return pixels.columns(value,ink)
 
 
 def rgb565(color):
@@ -86,9 +43,9 @@ def change_ink(item):
 
 # One seven-column mask per row. The eighth column stays dark.
 COIN_MARKS = {
-    'BTC': ('#F7931A', (0x14,0x7e,0x21,0x3e,0x21,0x21,0x7e,0x14)),
+    'BTC': ('#F7931A', (0,0x14,0x7e,0x21,0x3e,0x21,0x7e,0)),
     'ETH': ('#91ADFF', (8,28,62,127,28,99,54,8)),
-    'SOL': ('#29F5B0', (63,126,0,126,63,0,63,126)),
+    'SOL': ('#29F5B0', (0,63,0,126,0,63,0,0)),
     'DOGE': ('#F3C747', (124,34,33,121,33,34,124,0)),
     'XRP': ('#C9EAFF', (65,34,20,8,8,20,34,65)),
     'LTC': ('#72B5FF', (8,8,18,28,48,32,63,0)),
@@ -109,7 +66,7 @@ def coin_pixels(symbol):
         for x in range(7):
             if row & (64>>x):
                 base[y*W+x]=ink
-    return base,8
+    return pixels.icon([base[y*W+x] for y in range(H) for x in range(7)],7),8
 
 
 def frames(item):

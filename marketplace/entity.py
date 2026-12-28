@@ -2,7 +2,7 @@
 import json
 import re
 from decimal import Decimal, InvalidOperation
-from . import ticker, weather
+from . import ticker, weather, pixels as layout
 
 ICONS = {
     'temperature':weather.THERMOMETER,
@@ -32,9 +32,6 @@ ICONS = {
     'bell':('....Y....','...YYY...','..YYYYY..','..YWYYY..','..YWYYY..','.YYYYYYY.','.........','....O....'),
 }
 PREVIEW = {name:[weather.COLORS.get(ch,0) for row in rows for ch in row] for name,rows in ICONS.items()}
-GLYPHS = dict(ticker.FONT, **{' ':'00000',':':'02020','/':'11244','_':'00007',
-    '=':'07070','!':'22202','?':'71202',',':'00024','|':'22222','$':'36736',
-    '#':'57575','(':'24442',')':'21112','>':'42124','<':'12421','*':'05250'})
 WRITABLE = ('light','switch','fan','input_boolean')
 ACTIONS = ('toggle','turn_on','turn_off')
 RULES = ('off','change','equals','below','above','event')
@@ -134,39 +131,8 @@ def icon_name(card,state):
 
 
 def frames(name,text,color,pixels=None):
-    ink=ticker.rgb565(color)
-    base=[0]*256
-    for i,pixel in enumerate(PREVIEW[name] if pixels is None else pixels):
-        base[(i//9)*32+i%9]=pixel
-    text=text.upper()
-    # Keep numeric readings and their unit on a common seven-row baseline.
-    if all(ch in weather.FONT or ch=='%' for ch in text) and len(text)<=6:
-        width=sum(2 if ch=='.' else 4 for ch in text)-1
-        if width<=22:
-            x=32-width
-            for ch in text:
-                size=1 if ch=='.' else 3
-                for y,bits in enumerate(weather.FONT.get(ch,'5512245')):
-                    for dx in range(size):
-                        if int(bits)&(1<<(size-1-dx)):
-                            base[y*32+x+dx]=ink
-                x+=size+1
-            return [(base,5000)]
-    # Uncommon punctuation keeps the Host text path instead of losing characters.
-    if any(c not in GLYPHS for c in text):
-        return []
-    pages=[]
-    for i in range(0,len(text),6):
-        buf=base.copy()
-        part=text[i:i+6]
-        for j,ch in enumerate(part):
-            x=9+(6-len(part))*2+j*4
-            for y,bits in enumerate(GLYPHS[ch],1):
-                for dx in range(3):
-                    if int(bits)&(4>>dx):
-                        buf[y*32+x+dx]=ink
-        pages.append((buf,5000 if len(text)<=6 else 1800))
-    return pages
+    artwork=pixels if pixels is not None else PREVIEW.get(name)
+    return layout.reading(text,ticker.rgb565(color),artwork)
 
 
 def stream(response,active=lambda:True):
@@ -187,9 +153,7 @@ def stream(response,active=lambda:True):
 def battery_frames(values, color):
     """Pin the nine-column battery and pan readings at market ticker speed."""
     ink = ticker.rgb565(color)
-    base = [0] * 256
-    for i, pixel in enumerate(PREVIEW['battery']):
-        base[(i // 9) * 32 + i % 9] = pixel
+    base = layout.icon(PREVIEW['battery'])
     start = 10
     width = ticker.W - start
     blank = [0] * ticker.H
@@ -198,15 +162,8 @@ def battery_frames(values, color):
         if columns:
             columns += [blank] * 6
         pos = len(columns)
-        digits = ticker.strip(value.removesuffix('kWh'), ink)
-        columns += digits
+        columns += layout.columns(value,ink,units=True)
         stops[pos] = 1600
-        if value.endswith('kWh'):
-            for ch in 'KWH':
-                columns.append(blank)
-                for mask in (4, 2, 1):
-                    columns.append([0] + [ink if int(row) & mask else 0
-                                          for row in ticker.FONT[ch]] + [0, 0])
         stops[max(pos, len(columns)-width)] = 1600
         columns += [blank] * max(0, pos+width-len(columns))
     for offset in range(4-width, len(columns)-width+1):
