@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 import threading
 import time
 import urllib.request as http
@@ -18,8 +19,59 @@ WAKE = threading.Event()
 RESULTS = {}
 STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
-PLUGINS = {p: json.loads((ROOT / 'marketplace/plugins' / p / 'plugin.json').read_text())
-           for p in ('ha-entity','weather','btc-usd')}
+# Python isolated mode excludes the application root from the import path.
+sys.path.insert(0, str(ROOT))
+from marketplace import registry
+
+CATALOG = registry.collection(json.loads((registry.ROOT/'catalog.json').read_text()))
+PLUGINS = {key: CATALOG[key] for key in registry.BUILTINS}
+HTTP_SOURCES = json.loads(os.getenv('AC_HTTP_SOURCES','{}'))
+
+
+def installed(cfg):
+    # Legacy installations have no registry. An empty registry is intentional.
+    return cfg.get('installed', PLUGINS)
+
+
+def catalog(cfg):
+    return {**CATALOG, **cfg.get('catalog',{}), **PLUGINS}
+
+
+def market(cfg, action, data):
+    current = installed(cfg).copy()
+    available = catalog(cfg)
+    if action == 'market':
+        return {'available':available, 'bindings':list(HTTP_SOURCES)}
+    if action == 'refresh':
+        try:
+            remote = registry.collection(json.loads(request(registry.REMOTE, limit=262144)))
+        except (OSError, ValueError, RecursionError):
+            raise ValueError('在线目录暂不可用，已保留上次目录和已安装版本') from None
+        save(cfg,dict(cfg,catalog=remote))
+        return {'ok':True}
+    if action == 'install':
+        if 'manifest' in data:
+            item = registry.validate(data['manifest'])
+            registry.require(item['id'] not in available,'此标识属于市场插件，请在目录中安装')
+        else:
+            item = available.get(data.get('id'))
+            registry.require(item, '找不到此插件，请刷新目录')
+        key = item['id']
+        registry.require(key not in current,'已经安装该插件')
+        registry.require(len(current)<128,'最多安装 128 个插件')
+        src = item['source']
+        if src['provider']=='http.json' and key!='btc-usd':
+            registry.require(src['binding'] in HTTP_SOURCES,'管理员尚未授权该 HTTPS 数据源')
+        current[key] = item
+        save(cfg,dict(cfg,installed=current))
+        return {'ok':True}
+    key = data['id']
+    registry.require(key in current,'插件未安装')
+    affected = [c['id'] for c in cfg['cards'] if c['plugin']==key]
+    registry.require(affected == data.get('instances'),'关联轮播项发生变化，请刷新后重试')
+    del current[key]
+    save(cfg,dict(cfg,installed=current,cards=[c for c in cfg['cards'] if c['plugin']!=key]))
+    return {'ok':True}
 
 
 class NoRedirect(http.HTTPRedirectHandler):
@@ -133,11 +185,12 @@ def price():
     raise ValueError('行情源暂不可用')
 
 
-def validate(card):
-    plugin = PLUGINS[card['plugin']]
+def validate(card, cfg=None):
+    plugin = installed(CONFIG if cfg is None else cfg).get(card['plugin'])
+    registry.require(plugin, '请先从市场安装该插件')
     if not re.fullmatch('[a-z0-9-]{1,40}',card['id']) or not 1 <= len(card['name'].strip()) <= 40:
         raise ValueError('请检查名称')
-    if card['plugin'] != 'btc-usd':
+    if plugin['source']['provider']=='ha.state':
         if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',card['entity']):
             raise ValueError('请选择一个实体')
         if card['plugin']=='weather' and not card['entity'].startswith('weather.'):
@@ -153,13 +206,25 @@ def validate(card):
 
 
 def render(cfg, card, cache):
-    plugin = PLUGINS[card['plugin']]
+    plugin = installed(cfg)[card['plugin']]
     style = plugin['display']
     source = card.get('entity','')
     if card['plugin']=='btc-usd':
         if 'btc' not in cache:
             cache['btc']=price()
         value,source = cache['btc']
+    elif plugin['source']['provider']=='http.json':
+        src=plugin['source']
+        binding=src['binding']
+        url=HTTP_SOURCES.get(binding,'')
+        registry.require(url.startswith('https://') and urlsplit(url).username is None,
+                         '未授权的 HTTPS 数据源')
+        key=('http',binding)
+        if key not in cache:
+            cache[key]=json.loads(request(url))
+        raw=pointer(cache[key],src['pointer'])
+        value=select({'state':raw},'')
+        source=binding
     else:
         if source not in cache:
             cache[source]=ha(cfg,'states/'+source)
@@ -272,7 +337,8 @@ def save(old,new):
             if old.get('ha')!=new['ha'] or old.get('token')!=new.get('token') or not any(
                     c['id']==key and c['enabled'] and c in old['cards'] for c in new['cards']):
                 RESULTS.pop(key,None)
-        STATUS.update(last='',error='')
+        if STATUS['last'] not in RESULTS:
+            STATUS.update(last='',error='')
         WAKE.set()
 
 
@@ -287,9 +353,14 @@ def fields(obj, base=''):
 
 def api(action,data):
     cfg=CONFIG
+    if action in ('install','uninstall','market','refresh'):
+        return market(cfg, action, data)
+    if action=='inspect':
+        registry.validate(data['manifest'])
+        return {'ok':True}
     if action=='status':
         with LOCK:
-            return dict(host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
+            return dict(installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=dict(RESULTS),status=dict(STATUS))
     if action=='connect':
         new=dict(cfg,host=origin(data['host']),ha=origin(data['ha']),interval=int(data['interval']))
@@ -313,7 +384,7 @@ def api(action,data):
             raise ValueError('请先选择实体')
         return list(fields(ha(cfg,'states/'+data['entity'])['attributes']))[:1500]
     elif action=='cards':
-        cards=[validate(c) for c in data['cards']]
+        cards=[validate(c,cfg) for c in data['cards']]
         if len(cards)>40 or len({c['id'] for c in cards})!=len(cards):
             raise ValueError('最多 40 项，标识不可重复')
         save(cfg,dict(cfg,cards=cards))
@@ -346,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
-        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}
+        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
         if self.path not in files:
             return self.respond(404,{})
         file,mime=files[self.path]

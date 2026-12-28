@@ -43,3 +43,45 @@ p:not(:empty){margin-top:12px;font-size:14px;overflow-wrap:anywhere}
 h1{font-size:32px;margin-top:20px}.sub{font-size:17px}h2{font-size:21px}.device{padding:6px;border-radius:15px}
 .row{padding:10px;gap:8px}.icon{width:38px;height:38px}.row .choose{font-size:16px}
 form{padding:18px}.row small{font-size:13px}article .bar{padding:12px}}
+[hidden]{display:none!important}
+.pageTitle{margin-top:30px;flex-wrap:wrap}
+.pageTitle h1{margin:0}
+a{color:#097733;font-weight:650;text-decoration:none}
+a:hover{text-decoration:underline}
+.shopLink{padding:10px 15px;border-radius:10px;border:1px solid #aadaba;background:#e0f9e5}
+.back{display:inline-block;font-size:18px;margin-top:30px}
+#market .pageTitle{margin:18px 0 28px}
+.actions,.tools,.tabs,.entry{display:flex;align-items:center;gap:12px}
+.tools{gap:32px;margin-bottom:24px}
+.tools>*{flex:1;width:100%;margin:0}
+.tools input{padding:13px 16px}
+.tabs{gap:0;background:white;border:1px solid #cdd2cd;border-radius:10px;overflow:hidden}
+.tabs button{border:none;flex:1;padding:13px 0;border-radius:0}
+.tabs button+button{border-left:1px solid #e1e4e1}
+.tabs [aria-pressed=true]{background:#cefbdb;color:#096c28}
+#catalog{padding:4px 22px;background:white;border:1px solid #d8dbd8;border-radius:16px}
+.entry{padding:15px 0;gap:18px}
+.entry+.entry{border-top:1px solid #e0e3e1}
+.entry h2{font-size:19px}
+.entry small{font-size:15px}
+.entry .details{flex:1;overflow-wrap:anywhere}
+.entry .actions button{min-width:86px}
+.entry .actions .uninstall{border:0;color:#626762;min-width:auto;padding:9px}
+.uninstall:hover{color:#bc3310!important}
+#notice:not(:empty){margin:-4px 0 16px;color:#26673d;font-size:16px}
+#notice.bad{color:#a33214}
+.icon{flex-shrink:0}
+.icon canvas{width:32px;height:32px;image-rendering:pixelated}
+.ha-humidity,.ha-entity{background:#e0f2ff;color:#1085ed}
+.ha-temperature{background:#ffe7e5;color:#e94444}
+@media(max-width:720px){
+.tools{flex-direction:column;gap:12px}
+#catalog{padding:0 12px}
+.entry{gap:10px;flex-wrap:wrap}
+.entry .details{flex-basis:calc(100% - 50px)}
+.entry .actions{margin-left:48px}
+.entry h2{font-size:17px}.entry small{font-size:13px}
+.pageTitle{margin-top:20px}.shopLink{font-size:14px}
+#market .pageTitle{margin-bottom:18px}
+.actions{gap:5px}.actions button{padding:9px 12px}
+}
