@@ -1,0 +1,17 @@
+name: awtrixcentre
+services:
+  centre:
+    image: zsw12abc/awtrixcentre:0.4.0
+    restart: unless-stopped
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.35
+    pids_limit: 32
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:7082:7082"]
+    volumes:
+      - settings:/data
+volumes:
+  settings:
