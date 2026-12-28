@@ -1,0 +1,5 @@
+journey: AC-UI-14
+version: 1
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [添加跨市场股票, 批量粘贴, 纠错去重, 调序删除, 保存重开, 手机添加多个币种, 上限检查]
