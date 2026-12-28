@@ -1,0 +1,16 @@
+{
+  "ticket": "PER-768",
+  "baseCommit": "b5669f8",
+  "journey": "AC-UI-11",
+  "version": 1,
+  "profile": "desktop-standard",
+  "viewports": [[1487,1058],[390,844]],
+  "browserRun": "20261228-155248",
+  "screenshots": ["rooms.png","format.png","mobile.png"],
+  "steps": {"legacy":"pass","unassigned":"pass","room":"pass","device":"pass","entity":"pass","defaults":"pass","savedOverrides":"pass","batteryAttribute":"pass","mobile":"pass"},
+  "deviations": ["Test fixtures replace private HA data in screenshots"],
+  "failures": ["Initial browser harness syntax error corrected before rerun", "Initial Host display request failed during status check"],
+  "testRun": "20261228-155251",
+  "directoryRun": "20261228-155308",
+  "displayRun": "20261228-155511"
+}

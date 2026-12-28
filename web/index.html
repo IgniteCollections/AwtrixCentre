@@ -79,7 +79,18 @@
 <small id="coinTime" hidden>按填写顺序轮播美元价格与过去 24 小时涨跌幅，每 2 分钟刷新。没有专属图标时显示币种代码。行情可能延迟。</small>
 <small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
-<label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
+<div id="haBrowse" hidden>
+<div class="haHead"><b>从 Home Assistant 选择</b><button type="button" id="syncHA">刷新目录</button></div>
+<div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
+<label>实体<select id="pickEntity"></select></label>
+<small id="directoryNote" role="status"></small>
+</div>
+<label id="entityRow">实体 ID<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
+<label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
+<div id="haFormat" hidden>
+<div class="haHead"><label>单位<input id="unit" maxlength="12" placeholder="无"></label><button type="button" id="autoStyle" disabled>恢复自动匹配</button></div>
+<small id="styleNote" role="status"></small>
+</div>
 <div id="haFields" hidden>
 <div class="haHead"><b>实体图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
 <div id="iconGrid" role="group" aria-label="实体图标"></div>
@@ -93,7 +104,7 @@
 <small id="ruleHelp"></small>
 </div>
 <div id="custom">
-<label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
+
 
 <label>文字模板<input id="template" value="{value}" maxlength="64"></label>
 <label>小数位<select id="decimals"><option value="">原文</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>

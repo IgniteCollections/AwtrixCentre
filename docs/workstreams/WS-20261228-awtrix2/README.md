@@ -25,3 +25,5 @@
 [AC-10 BTC 横滚](changes/AC-10-modify-btc-scroll/change.md) 左侧固定橙色比特币标记，右侧滚动美元价格。
 
 [AC-11 多币种行情](changes/AC-11-implement-multicoin/change.md) 支持美元现货自选列表、固定币标、24 小时涨跌幅和配色。
+
+[AC-12 HA 房间与设备](changes/AC-12-implement-ha-browser/brief.md) 支持从房间、设备选择实体和属性，按内容建议可覆盖的图标、单位和精度。
