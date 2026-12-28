@@ -6,4 +6,4 @@ workstreams:
     path: docs/workstreams/WS-20261228-awtrix2
     status: active
     active_change: null
-    latest_change: AC-10-modify-btc-scroll
+    latest_change: AC-11-implement-multicoin

@@ -33,12 +33,12 @@ async function task(fn){
 }
 function sourceLabel(p){
   if(p.id==='stocks')return '美股 · 澳股 · A 股'
-  return p.source.provider==='ha.state'?'Home Assistant':p.id==='btc-usd'?'BTC / USD':'HTTPS · '+p.source.binding
+  return p.source.provider==='ha.state'?'Home Assistant':p.id==='btc-usd'?'BTC · ETH · SOL · 24h / USD':'HTTPS · '+p.source.binding
 }
 async function install(item,local=false){
   const label=sourceLabel(item)
   if(!confirm('安装「'+item.name+'」 v'+item.version+'？\n'+label+' · 每 '+item.refreshSeconds+' 秒刷新\n'
-      +(local?'本地清单 · '+item.id+'\n':'')+(item.id==='stocks'?'自选代码将提交给行情服务商，报价可能延迟。':'模板：'+item.display.template)+'\n配置并保存后才会加入轮播。'))return
+      +(local?'本地清单 · '+item.id+'\n':'')+(['stocks','btc-usd'].includes(item.id)?'自选代码将提交给行情服务商，报价可能延迟。':'模板：'+item.display.template)+'\n配置并保存后才会加入轮播。'))return
   await api('install',local?{manifest:item}:{id:item.id})
   filter=0
   await refresh()

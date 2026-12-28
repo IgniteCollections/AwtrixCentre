@@ -1,0 +1,7 @@
+goal: 在一张卡片上管理多种数字货币并区分价格和 24 小时涨跌幅
+viewport: [1487,1058]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [股票代码编辑器, 涨跌配色, 行情列表, 点阵预览]
+priority: [固定币标, 价格, 带符号的百分比, 自选币种顺序]
+adaptations: 手机允许快捷按钮换行，低价币自动保留有效位
+constraints: 不混用股票报价，不连接 AWTRIX 3
