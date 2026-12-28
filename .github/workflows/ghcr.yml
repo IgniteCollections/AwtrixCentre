@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 20
     env:
       IMAGE: ghcr.io/ignitecollections/awtrixcentre
-      VERSION: 0.4.1
+      VERSION: 0.5.0
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

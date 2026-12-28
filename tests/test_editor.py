@@ -106,7 +106,7 @@ class Editor(unittest.TestCase):
         self.assertEqual(result['frames'],c.entity.frames('wifi','45',result['color']))
         self.assertFalse(c.CONFIG.get('customIcons'))
         self.assertEqual(c.render(c.CONFIG,dict(saved,icon='fan'),cache)['icon'],'fan')
-        self.assertNotIn('frames',c.render(c.CONFIG,dict(saved,icon='none'),cache))
+        self.assertIn('frames',c.render(c.CONFIG,dict(saved,icon='none'),cache))
         for bad in [None,{},dict(id='wifi',pixels=[0]*72),dict(id='../x',pixels=[65535]*72)]:
             with self.assertRaises(ValueError):
                 c.validate(dict(saved,autoArt=bad))

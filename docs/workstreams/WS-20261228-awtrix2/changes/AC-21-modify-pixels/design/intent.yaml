@@ -1,0 +1,4 @@
+target: AWTRIX 2
+reference: reference.svg
+selection: 电池下图，首尾空行
+constraints: [32×8 RGB565, 六行数字, 空心度号, 代码固定, 不修改保存的图标]
