@@ -3,7 +3,21 @@
 在 AWTRIX 2 时钟上轮播 Home Assistant 实体、天气、[数字货币行情](docs/coins.md)和[美股、澳股及 A 股](docs/stocks.md)。单个 Docker 服务包含本地管理页面和调度器，沿用现有 Java Host，无需刷机。非官方社区项目。
 管理页可以切换 AWTRIX 2 和 AWTRIX 3 离线预览，实际轮播仍只发送到 AWTRIX 2。股票支持按市场、红涨绿跌、绿涨红跌和自定义颜色。
 
-## 使用 GHCR 镜像
+## 公开安装
+
+插件和图标目录向所有用户开放。首次安装可直接使用公开仓库和 Docker Compose，无需 GitHub 登录。
+
+```sh
+git clone https://github.com/IgniteCollections/AwtrixCentre.git
+cd AwtrixCentre
+docker compose up -d
+```
+
+打开[连接设置](http://127.0.0.1:7082/#settings)，按下方「从源码启动」继续配置。
+
+## 使用 GHCR 镜像（需授权）
+
+V0.4 的预构建镜像目前为私有。仅限已获得包读取权限且 Docker 已登录 ghcr.io 的用户。以上两种安装方式任选其一。
 
 下载 [compose.ghcr.yaml](compose.ghcr.yaml) 到空目录。在该目录运行以下命令。
 
