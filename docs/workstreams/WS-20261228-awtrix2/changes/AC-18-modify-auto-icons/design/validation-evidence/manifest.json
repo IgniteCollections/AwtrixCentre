@@ -1,0 +1,9 @@
+{
+  "ticket":"PER-777","baseCommit":"c748dde","journey":"AC-UI-17","version":1,
+  "profile":"desktop-standard","viewports":[[1487,1058],[390,844]],
+  "testRun":"20261228-172708","browserRun":"20261228-172724",
+  "screenshots":["auto.png","mobile.png"],
+  "steps":{"label":"pass","typed":"pass","override":"pass","restore":"pass","galleryParity":"pass"},
+  "deviations":["Only synthetic fixtures in screenshots."],
+  "failures":["Fixed quoting in isolated fixture setup before running the UI journey."]
+}

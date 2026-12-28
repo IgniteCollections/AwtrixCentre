@@ -4,3 +4,4 @@ journeys:
   - {id: AC-UI-02, version: 1, route: "/#market", workstream: WS-20261228-awtrix2, path: journeys/AC-UI-02.yaml}
   - {id: AC-UI-03, version: 1, route: "/#market", workstream: WS-20261228-awtrix2, path: journeys/AC-UI-03.yaml}
   - {id: AC-UI-16, version: 1, route: "/#icons", workstream: WS-20261228-awtrix2, path: journeys/AC-UI-16.yaml}
+  - {id: AC-UI-17, version: 1, route: "/#dashboard", workstream: WS-20261228-awtrix2, path: journeys/AC-UI-17.yaml}

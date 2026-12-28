@@ -93,3 +93,20 @@ class Editor(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(c.icons.check(pixels),pixels)
                 self.assertTrue(all(len(row)==9 for row in c.entity.ICONS[name]))
+
+    def test_auto_art(self):
+        card=dict(id='r',plugin='ha-entity',entity='sensor.router',name='Router',
+                  enabled=True,icon='auto',unit='',template='{value}',
+                  autoArt=dict(id='wifi',pixels=c.entity.PREVIEW['wifi']))
+        cache={'sensor.router':dict(state='45',attributes={},entity_id='sensor.router')}
+        c.api('cards',dict(cards=[card]))
+        saved=c.CONFIG['cards'][0]
+        result=c.render(c.CONFIG,saved,cache)
+        self.assertEqual(result['icon'],'auto-wifi')
+        self.assertEqual(result['frames'],c.entity.frames('wifi','45',result['color']))
+        self.assertFalse(c.CONFIG.get('customIcons'))
+        self.assertEqual(c.render(c.CONFIG,dict(saved,icon='fan'),cache)['icon'],'fan')
+        self.assertNotIn('frames',c.render(c.CONFIG,dict(saved,icon='none'),cache))
+        for bad in [None,{},dict(id='wifi',pixels=[0]*72),dict(id='../x',pixels=[65535]*72)]:
+            with self.assertRaises(ValueError):
+                c.validate(dict(saved,autoArt=bad))
