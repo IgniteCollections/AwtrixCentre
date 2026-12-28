@@ -1,0 +1,4 @@
+journey: AC-UI-04
+profile: desktop-standard
+viewport: [1487, 1058]
+steps: [选择股票行情, 关闭编辑器, 立即显示, 对比价格与涨跌幅截图, 验证左侧固定和右侧移动]
