@@ -13,3 +13,5 @@
 [AC-04 股票行情](changes/AC-04-implement-stocks/change.md) 复用市场和本地实例配置，增加美股、澳股与 A 股报价。
 
 [AC-05 股票横滚](changes/AC-05-fix-stock-scroll/change.md) 根据实机反馈改用等高数字，仅滚动代码右侧的数值。
+
+[AC-06 配色与预览](changes/AC-06-modify-stock-palette/change.md) 增加跨机型预览、按市场配色和报价时间校验。

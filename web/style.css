@@ -93,3 +93,10 @@ a:hover{text-decoration:underline}
 .quote .emptyQuote{grid-column:2/-1}
 .gain{color:#097337}.loss{color:#b72b1f}
 @media(max-width:500px){.quote{font-size:13px;gap:4px 7px;padding:9px 7px}}
+.targets{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.targets button{font-size:14px;color:#454d46;border-color:#cdd4cd;padding:7px 11px;border-radius:20px}
+.targets [aria-pressed=true]{color:#15582f;border-color:#8bc99d;background:#dcfae5}
+#colors:not([hidden]){display:flex;gap:16px}
+#colors label{flex:1}
+#colors input{height:40px;padding:3px;cursor:pointer}
+.swatch{display:inline-block;vertical-align:middle;width:12px;height:12px;border:1px solid #767676;border-radius:50%;margin-right:5px}

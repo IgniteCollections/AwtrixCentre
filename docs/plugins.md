@@ -73,3 +73,7 @@ services:
 [stocks 清单](../marketplace/plugins/stocks/plugin.json) 仍使用 awtrixcentre/v0.1 的 http.json、stock_quote 绑定和 /text 指针。服务内置的 [行情适配器](../marketplace/stocks.py) 将市场数据标准化为含 symbol、currency、price、change、asOf、source 和 text 的对象。股票代码列表是用户保存在本地轮播实例上的配置，不包含在公共清单中。
 
 旧版仅刷新目录不能取得新的平台适配器。需更新至 V0.3 及以上并重建容器，保留 settings 卷。安装时只授权固定的 stocks 标识使用该适配器，第三方清单不能自行声明新的联网权限。
+
+## 跨机型显示
+
+同一插件只产生一份带来源、时间的内容。配色属于轮播实例，不能修改共享行情。机型预览与发送目标分开。当前唯一发送目标仍为 AWTRIX 2。AWTRIX 3 离线预览按相同 32×8 布局模拟，股票位图从已有 RGB565 展开到 RGB888。[AWTRIX 3 绘图接口](https://github.com/Blueforcer/awtrix3/blob/main/docs/api.md)使用 RGB888 位图。预览未验证设备字体、定时、亮度或网络协议，不能当作驱动。

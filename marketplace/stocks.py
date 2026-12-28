@@ -1,6 +1,7 @@
 """Platform-owned provider for the stock_quote binding. No user-supplied URLs."""
 import json
 import re
+import time
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -105,7 +106,7 @@ def fetch(symbol, request):
     if currency(symbol)=='CNY':
         key = symbol[-2:].lower()+symbol[:6]
         try:
-            return tencent(symbol, request('https://qt.gtimg.cn/q='+key))
+            return check_time(tencent(symbol, request('https://qt.gtimg.cn/q='+key)),time.time())
         except (OSError, ValueError, ArithmeticError):
             if symbol.endswith('.BJ'):
                 raise ValueError('北交所报价不可用，请核对代码') from None
@@ -113,6 +114,30 @@ def fetch(symbol, request):
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+'?interval=1d&range=1mo'
     try:
         chart = json.loads(request(url))['chart']
-        return yahoo(symbol, chart['result'][0])
+        return check_time(yahoo(symbol, chart['result'][0]),time.time())
     except (OSError, KeyError, IndexError, TypeError, ArithmeticError):
         raise ValueError('暂无行情，请检查代码或稍后重试') from None
+
+
+def palette(card):
+    mode = card.get('palette', 'market')
+    if mode not in ('market', 'red-up', 'green-up', 'custom'):
+        raise ValueError('请选择涨跌配色')
+    values = {'palette':mode}
+    if mode == 'custom':
+        for name in ('upColor','downColor'):
+            raw = card.get(name)
+            if not isinstance(raw,str) or not re.fullmatch('#[a-fA-F0-9]{6}',raw):
+                raise ValueError('请为涨跌分别选择颜色')
+            values[name] = raw.upper()
+    return values
+
+
+def check_time(item, now):
+    # A successful HTTP request can still contain a stale trade.
+    age = now - item['asOf']
+    if age < -300:
+        raise ValueError('报价时间超前，请检查系统时钟')
+    if age >= 7*86400:
+        raise ValueError('报价超过 7 天，暂停展示')
+    return item

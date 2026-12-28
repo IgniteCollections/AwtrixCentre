@@ -1,0 +1,4 @@
+journey: AC-UI-05
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [选择股票, 核对行情来源和时间, 切换配色, 保存后重开, 预览离线机型, 回到当前显示屏]

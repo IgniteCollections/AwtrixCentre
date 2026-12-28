@@ -68,11 +68,27 @@ def strip(value, ink):
     return columns
 
 
+def rgb565(color):
+    r,g,b = bytes.fromhex(color[1:])
+    return (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
+
+
+def change_ink(item):
+    sign = item['change'][0]
+    if sign not in '+-':
+        return WHITE
+    mode = item.get('palette','market')
+    if mode == 'custom':
+        return rgb565(item['upColor' if sign == '+' else 'downColor'])
+    red_up = mode == 'red-up' or (mode == 'market' and item['symbol'].endswith(('.SH','.SZ','.BJ')))
+    return RED if red_up == (sign == '+') else GREEN
+
+
 def frames(item):
     left, start = symbol_pixels(item['symbol'])
     width = W - start
     delta = item['change']
-    ink = GREEN if delta.startswith('+') else RED if delta.startswith('-') else WHITE
+    ink = change_ink(item)
     price = strip(item['price'], WHITE)
     change = strip(delta, ink)
     # Pad short values and pause at the beginning and end of each field.
