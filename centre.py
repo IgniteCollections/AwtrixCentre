@@ -233,6 +233,12 @@ def validate(card, cfg=None):
             raise ValueError('请选择 weather 实体')
     if is_entity:
         entity.validate(card,(CONFIG if cfg is None else cfg).get('customIcons'))
+        if 'autoArt' in card:
+            art=card['autoArt']
+            registry.require(isinstance(art,dict) and set(art)=={'id','pixels'} and
+                             isinstance(art['id'],str) and re.fullmatch('[a-z0-9-]{1,48}',art['id']),
+                             '自动图标无效')
+            icons.check(art['pixels'])
         if not isinstance(card.get('unit',''),str) or not re.fullmatch(r'[ -~]{0,12}',card.get('unit','')):
             raise ValueError('单位最多 12 个英文字符或符号')
     tpl = card.get('template',plugin['display']['template'])
@@ -326,10 +332,14 @@ def render(cfg, card, cache):
     if card['plugin']=='ha-entity':
         color=card.get('color',color)
         name=entity.icon_name(card,state)
-        if card.get('icon','auto')=='auto' and 'unit' in card:
+        if card.get('icon','auto')=='auto' and 'unit' in card and not card.get('autoArt'):
             name=discovery.suggest(state,card.get('path',''))['icon']
         if name!='none':
-            frames=entity.frames(name,text,color,cfg.get('customIcons',{}).get(name,{}).get('pixels'))
+            pixels=cfg.get('customIcons',{}).get(name,{}).get('pixels')
+            if card.get('icon','auto')=='auto' and card.get('autoArt'):
+                name='auto-'+card['autoArt']['id']
+                pixels=card['autoArt']['pixels']
+            frames=entity.frames(name,text,color,pixels)
             if frames:
                 extra.update(frames=frames,icon=name)
     now=time.time()
@@ -811,7 +821,8 @@ def handle_action(action,data):
                     state=dict(state,attributes=dict(attrs,temperature_unit=temp))
                 except (OSError,ValueError,KeyError,TypeError):
                     pass  # Keep the field selectable without guessing a unit.
-            return dict(paths=paths, styles={p:discovery.suggest(state,p) for p in ['', *paths]})
+            hints=dict(kind=attrs.get('device_class'),name=attrs.get('friendly_name'),mdi=attrs.get('icon'))
+            return dict(paths=paths, hints=hints, styles={p:discovery.suggest(state,p) for p in ['', *paths]})
         return paths
     elif action=='market-preview':
         kind=data.get('plugin')
@@ -913,7 +924,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
         files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/icon-import.js':('icon-import.js','text/javascript'),'/watchlist.js':('watchlist.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
-        files.update({'/library.js':('library.js','text/javascript'),
+        files.update({'/match.js':('match.js','text/javascript'),
+                      '/library.js':('library.js','text/javascript'),
                       '/console.css':('console.css','text/css'),
                       '/open-iconic.svg':('open-iconic.svg','text/plain'),
                       '/open-iconic-LICENSE.txt':('open-iconic-LICENSE.txt','text/plain')})

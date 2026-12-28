@@ -1,0 +1,6 @@
+goal: 自动图标和来源提示
+reuse: [HA助手, 自动图标, 图库]
+priority: [推荐, 手动覆盖]
+viewport: [1487,1058]
+adapt: 既有明暗模式与窄屏布局
+preserve: [电池模式, 手动选择, 离线保护]

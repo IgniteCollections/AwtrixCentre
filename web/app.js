@@ -240,6 +240,10 @@ async function paths(value='',apply=false){
     const fields=data.paths||data
     if(rev!==serial)return
     if(isEntity()){
+      const atlas=await prepareArtwork().catch(()=>null)
+      if(rev!==serial)return
+      artAtlas=atlas
+      iconHints=data.hints||{}
       styles=data.styles||{}
       const preferred={climate:'/current_temperature',water_heater:'/current_temperature'}[id.split('.')[0]]
       if(apply&&preferred&&fields.includes(preferred)){
@@ -314,6 +318,7 @@ async function loadEntities(){
     if(!grouped){choices();return}
     $('socList').replaceChildren(...entities.filter(e=>e.id.startsWith('sensor.')).map(e=>new Option(e.name,e.id)))
     locate()
+    if(styles[$('path').value])suggestStyle(false)
     $('directoryNote').textContent=data.grouped?'可按房间和设备筛选，也可直接搜索实体 ID。':'未获取房间信息，可直接选择或搜索实体。'
   }catch(e){
     if(rev===directoryRev)$('directoryNote').textContent=$('warning').textContent=e.message
@@ -346,6 +351,11 @@ $('card').onsubmit=async e=>{
     card.unit=$('unit').value.trim()
     card.color=$('haColor').value
     card.icon=$('iconGrid').dataset.selected
+    if(card.icon==='auto'&&!$('batteryMode').value){
+      if(recommendation)card.autoArt={id:recommendation.id,pixels:recommendation.pixels}
+      else if(editing?.autoArt&&editing.entity===card.entity&&(editing.path||'')===$('path').value)
+        card.autoArt=editing.autoArt
+    }
     card.push=$('push').value
     if(card.push!=='off')card.cooldown=Number($('cooldown').value)
     if(!$('trigger').disabled)card.trigger=$('trigger').value.trim()
@@ -470,18 +480,39 @@ $('removeTrack').onclick=async()=>{
   }catch(e){$('audioNote').textContent=e.message}
 }
 
+let artAtlas,iconHints={},recommendation
+function explainIcon(){
+  const selected=$('iconGrid').dataset.selected
+  const manual=selected!=='auto'
+  $('matchNote').textContent=recommendation?
+    (manual?'手动选择中，自动推荐':'自动匹配')+' · '+recommendation.name+' · '+recommendation.reason+
+    (recommendation.library?' · Open Iconic':''):''
+}
 function drawIcons(selected){
   const grid=$('iconGrid')
   grid.replaceChildren()
   grid.dataset.selected=selected
   const titles={auto:'自动',solar:'太阳能',plug:'插座',wifi:'无线网络',server:'服务器',camera:'摄像头',car:'汽车',snow:'制冷',fire:'火焰',washer:'洗衣机',plant:'植物',speaker:'音响',water:'漏水',...state.customNames,fan:'风扇',lock:'门锁',media:'影音',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
+  recommendation=null
+  const field=$('path').value,style=styles[field],id=$('entity').value
+  if(style&&id&&isEntity()){
+    const row=entities.find(e=>e.id===id)
+    const {key,reason}=matchIcon(id,field,iconHints,row,style.icon,artAtlas?.lookup)
+    const art=artAtlas?.atlas.get(key)?.()
+    const builtin=key.startsWith('@')?key.slice(1):style.icon
+    if(art)recommendation={...art,reason,library:true}
+    else if(!artAtlas&&editing?.autoArt&&editing.entity===id&&(editing.path||'')===field)
+      recommendation={...editing.autoArt,name:editing.autoArt.id,reason:'已保存'}
+    else recommendation={id:builtin,name:titles[builtin],pixels:state.icons[builtin],reason:key.startsWith('@')?reason:'内置图标'}
+  }
+  explainIcon()
   for(const [key,title] of Object.entries(titles)){
     const btn=node('button','','');btn.append(node('span','',title))
     btn.type='button'
     btn.dataset.icon=key
     btn.title=title
     btn.setAttribute('aria-pressed',String(key===selected))
-    const pixels=state.icons?.[key==='auto'?styles[$('path').value]?.icon:key]
+    const pixels=key==='auto'?recommendation?.pixels:state.icons?.[key]
     if(pixels){
       const canvas=document.createElement('canvas')
       canvas.width=36;canvas.height=32
@@ -495,6 +526,7 @@ function drawIcons(selected){
     }
     btn.onclick=()=>{
       grid.dataset.selected=key
+      explainIcon()
       filterIconGrid()
       batteryUI()
       for(const item of grid.children)item.setAttribute('aria-pressed',String(item===btn))
@@ -570,7 +602,7 @@ function resetFields(){
   styles={}
   $('autoStyle').disabled=true
   $('styleNote').textContent=''
-  if(isEntity()&&$('iconGrid').dataset.selected==='auto')drawIcons('auto')
+  if(isEntity())drawIcons($('iconGrid').dataset.selected||'auto')
   $('path').replaceChildren(new Option('实体状态',''))
   ++serial
 }
@@ -590,7 +622,7 @@ $('device').onchange=()=>{
   const best=rows[0]
   if($('device').value&&$('device').value!=='-'&&best&&best.available!==false){
     $('pickEntity').value=best.id
-    drawIcons('auto')
+    $('filterIcons').value=''
     $('pickEntity').onchange()
     $('directoryNote').textContent='已推荐 '+(best.name||best.id)+'，可切换显示信息或修改图标。'
   }else $('directoryNote').textContent='请选择要显示的信息。'
@@ -608,22 +640,20 @@ function suggestStyle(apply){
   const suggestion=styles[$('path').value]
   $('autoStyle').disabled=!suggestion
   if(!suggestion)return
-  const {unit,decimals,icon}=suggestion
-  const title=$('iconGrid').querySelector('[data-icon="'+icon+'"]').textContent
-  $('styleNote').textContent='建议 · '+title+'图标 · '+(unit||'无单位')+' · '+(decimals==null?'原文':decimals+' 位小数')
+  const {unit,decimals}=suggestion
+  drawIcons($('iconGrid').dataset.selected||'auto')
+  $('styleNote').textContent='建议 · '+(unit||'无单位')+' · '+(decimals==null?'原文':decimals+' 位小数')
   batteryUI()
-  if(!apply){drawIcons($('iconGrid').dataset.selected);return}
+  if(!apply)return
   $('unit').value=unit
   $('decimals').value=decimals??''
   $('template').value='{value}'
-  drawIcons($('iconGrid').dataset.selected||'auto')
-  batteryUI()
   const name=entities.find(e=>e.id===$('entity').value)?.name
   if(name&&(!$('name').value||$('name').value===lastSuggestedName||$('name').value===state.installed['ha-entity'].name)){
     lastSuggestedName=$('name').value=name.slice(0,40)
   }
 }
-$('autoStyle').onclick=()=>{drawIcons('auto');suggestStyle(true)}
+$('autoStyle').onclick=()=>{$('filterIcons').value='';drawIcons('auto');suggestStyle(true)}
 $('path').onchange=()=>{if(isEntity())suggestStyle(true)}
 
 function fieldName(path){

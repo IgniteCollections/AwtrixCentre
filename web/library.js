@@ -148,6 +148,36 @@
   })
   $('iconQuery').oninput=$('family').onchange=render
   window.addEventListener('iconsupdated',update)
+  // Share one local sprite. The assistant only rasterizes the recommended path.
+  let atlasPromise
+  window.prepareArtwork=()=>{
+    if(!atlasPromise)atlasPromise=loadAtlas().catch(error=>{atlasPromise=null;throw error})
+    return atlasPromise
+  }
+  async function loadAtlas(){
+    const res=await fetch('/open-iconic.svg')
+    if(!res.ok)throw Error()
+    const paths=new DOMParser().parseFromString(await res.text(),'image/svg+xml').querySelectorAll('defs > path')
+    if(paths.length!==names.length)throw Error()
+    const lookup=new Map()
+    const atlas=new Map(Array.from(paths,(path,i)=>{
+      const id=path.id,name=names[i]
+      lookup.set(id,id)
+      lookup.set(name,id)
+      let art
+      return [id,()=>{
+        if(art)return art
+        const mask=raster(path)
+        const [group,,extra]=tags.find(([,rx])=>rx.test(id))||['其他',null,'']
+        const color=colors[Math.max(0,tags.findIndex(([g])=>g===group))]
+        const pixels=paint(mask,color)
+        const keywords=[name,id,group,extra,aliases[id.split('-')[0]]].join(' ')
+        art={name,id,keywords,pixels,color,mask,group}
+        return art
+      }]
+    }))
+    return {atlas,lookup}
+  }
   window.openLibrary=async()=>{
     if(loading)return
     if(entries.length){render();return}
@@ -155,18 +185,8 @@
     $('matches').textContent='正在读取图库…'
     proof()
     try{
-      const res=await fetch('/open-iconic.svg')
-      if(!res.ok)throw Error()
-      const paths=new DOMParser().parseFromString(await res.text(),'image/svg+xml').querySelectorAll('defs > path')
-      if(paths.length!==names.length)throw Error()
-      entries=Array.from(paths,(path,i)=>{
-        const id=path.id,name=names[i],mask=raster(path)
-        const [group,,extra]=tags.find(([,rx])=>rx.test(id))||['其他',null,'']
-        const color=colors[Math.max(0,tags.findIndex(([g])=>g===group))]
-        const pixels=paint(mask,color)
-        const keywords=[name,id,group,extra,aliases[id.split('-')[0]]].join(' ')
-        return tile({name,id,keywords,pixels,color,mask,group})
-      })
+      const {atlas}=await prepareArtwork()
+      entries=Array.from(atlas.values(),get=>tile({...get()}))
       const lead=['home','battery-full','wifi','lightbulb','sun','heart','bell','bolt','moon','cloud','clock','droplet','camera-slr','lock-locked','fire','rain','headphones','monitor','power-standby','pulse','graph','signal','star','musical-note']
       const rank=e=>lead.includes(e.id)?lead.indexOf(e.id):lead.length
       entries.sort((a,b)=>rank(a)-rank(b))

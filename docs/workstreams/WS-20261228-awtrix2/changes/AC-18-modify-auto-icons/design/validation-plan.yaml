@@ -1,0 +1,4 @@
+journey: AC-UI-17
+version: 1
+profile: desktop-standard
+evidence: validation-evidence/manifest.json
