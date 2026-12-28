@@ -1,0 +1,9 @@
+{
+  "journey":"AC-UI-05",
+  "ticket":"PER-762",
+  "quotes":["20261228-144607","20261228-144700"],
+  "tests":"20261228-144812",
+  "browserRun":"20261228-144913",
+  "screenshots":["market.png","mobile.png","offline.png"],
+  "result":"pass"
+}

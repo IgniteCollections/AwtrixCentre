@@ -1,6 +1,7 @@
 # AwtrixCentre · V0.3
 
 在 AWTRIX 2 时钟上轮播 Home Assistant 实体、天气、BTC 美元报价和[美股、澳股及 A 股](docs/stocks.md)。单个 Docker 服务包含本地管理页面和调度器，沿用现有 Java Host，无需刷机。非官方社区项目。
+管理页可以切换 AWTRIX 2 和 AWTRIX 3 离线预览，实际轮播仍只发送到 AWTRIX 2。股票支持按市场、红涨绿跌、绿涨红跌和自定义颜色。
 
 ## 启动
 

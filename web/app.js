@@ -18,11 +18,28 @@ const dots=$('matrix').getContext('2d'),buf=document.createElement('canvas')
 buf.width=900;buf.height=10
 const ctx=buf.getContext('2d',{willReadFrequently:true})
 let lastText='',width=0,pixels,color,offset=0
+let offline=false
+function chooseModel(isOffline){
+  offline=isOffline
+  $('model2').setAttribute('aria-pressed',String(!offline))
+  $('model3').setAttribute('aria-pressed',String(offline))
+  lastText=''
+  selectCard()
+}
+$('model2').onclick=()=>chooseModel(false)
+$('model3').onclick=()=>chooseModel(true)
+
+// Expand the same logical panel to RGB888 for local AWTRIX 3 bitmap preview.
+function previewRGB(v){
+  const r=v>>11,g=(v>>5)&63,b=v&31
+  return offline?[(r<<3)|(r>>2),(g<<2)|(g>>4),(b<<3)|(b>>2)]:[r*8,g*4,b*8]
+}
 let stockTimer
 function stockPreview(result){
-  if(lastText==='quote:'+result.text)return
+  const key=JSON.stringify([result.text,result.palette,result.upColor,result.downColor])
+  if(lastText===key)return
   clearTimeout(stockTimer)
-  lastText='quote:'+result.text
+  lastText=key
   width=0
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   const sequence=still?result.frames.filter(([,ms])=>ms>=800):result.frames
@@ -31,7 +48,7 @@ function stockPreview(result){
     dots.clearRect(0,0,800,200)
     for(let i=0;i<256;i++){
       const v=data[i]
-      dots.fillStyle=v?'rgb('+[(v>>11)*8,((v>>5)&63)*4,(v&31)*8].join(',')+')':'#282928'
+      dots.fillStyle=v?'rgb('+previewRGB(v).join(',')+')':'#282928'
       dots.shadowBlur=v?12:0
       dots.shadowColor=dots.fillStyle
       dots.beginPath()
@@ -66,11 +83,13 @@ function paint(){
 }
 setInterval(()=>{if(width>40&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){offset++;paint()}},180)
 function selectCard(){
+  $('show').textContent=offline?'仅预览 · 未接入':'立即显示'
+  if(!state)return
   const c=state.cards.find(c=>c.id===chosen)||state.cards[0]
   chosen=c?.id
   const r=state.results[chosen]
   $('current').textContent=c?.name||'尚无插件'
-  $('show').disabled=!c
+  $('show').disabled=offline||!c
   if(r?.frames)stockPreview(r)
   else preview(r?.text||'--',r?.color||'#63ffab')
 }
@@ -126,6 +145,7 @@ $('connect').onsubmit=async e=>{
   }catch(e){$('message').textContent=e.message}
 }
 $('show').onclick=async()=>{
+  if(offline)return
   $('show').disabled=true
   try{
     await api('show',{id:chosen})
@@ -137,12 +157,27 @@ $('show').onclick=async()=>{
     }
     $('error').textContent=stock?'已提交股票滚动':'已提交，等待当前应用结束'
   }
-  catch(e){fail(e)}finally{$('show').disabled=false}
+  catch(e){fail(e)}finally{$('show').disabled=offline}
 }
 function tickers(){
   return $('symbols').value.toUpperCase().split(/[\s,，;；、]+/).filter(Boolean)
 }
+function paintChange(el,quote){
+  const up=quote.change.startsWith('+')
+  if(!up&&!quote.change.startsWith('-'))return
+  const mode=$('palette').value
+  if(mode==='custom'){
+    const swatch=node('i','swatch','')
+    swatch.style.backgroundColor=$(up?'upColor':'downColor').value
+    el.prepend(swatch)
+  }else{
+    const redUp=mode==='red-up'||(mode==='market'&&quote.currency==='CNY')
+    el.className=up===redUp?'loss':'gain'
+  }
+}
 function drawQuotes(){
+  $('colors').hidden=$('palette').value!=='custom'
+
   const list=$('quotes')
   list.replaceChildren()
   if($('plugin').value!=='stocks')return
@@ -152,15 +187,19 @@ function drawQuotes(){
     row.append(node('b','',ticker))
     if(q?.price && q.until*1000>Date.now()){
       const time=new Date(q.asOf*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
-      const direction=q.change.startsWith('+')?'gain':q.change.startsWith('-')?'loss':''
-      row.append(node('span','',q.currency+' '+q.price),node('b',direction,q.change),node('small','',time+' · '+q.source))
+      const delta=node('b','',q.change)
+      paintChange(delta,q)
+      const fetched=new Date(q.updated*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
+      const age=Date.now()-q.asOf*1000
+      row.append(node('span','',q.currency+' '+q.price),delta,
+        node('small','',q.source+' · 报价 '+time+' · 抓取 '+fetched+(age>86400000?' · 非当日报价':'')))
     }else{
       row.append(node('small','emptyQuote',q?.error||'保存后获取报价'))
     }
     list.append(row)
   }
 }
-$('symbols').oninput=drawQuotes
+for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQuotes
 function choices(){
   const type=$('plugin').value
   $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||type==='stocks'
@@ -195,6 +234,9 @@ function edit(card,initial){
   const plugin=state.installed[$('plugin').value]
   $('name').value=card?.name||plugin.name.slice(0,40)
   $('entity').value=card?.entity||''
+  $('palette').value=card?.palette||'market'
+  $('upColor').value=card?.upColor||'#20ff68'
+  $('downColor').value=card?.downColor||'#ff4040'
   $('symbols').value=card?.symbols?.join(', ')||'AAPL'
   $('template').value=card?.template||plugin.display.template
   $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
@@ -222,7 +264,14 @@ $('card').onsubmit=async e=>{
   const plugin=$('plugin').value
   const card={id:editing?.id||crypto.randomUUID(),plugin,name:$('name').value,enabled:editing?.enabled??true}
   if(isHA(plugin))card.entity=$('entity').value
-  if(plugin==='stocks')card.symbols=tickers()
+  if(plugin==='stocks'){
+    card.symbols=tickers()
+    card.palette=$('palette').value
+    if(card.palette==='custom'){
+      card.upColor=$('upColor').value
+      card.downColor=$('downColor').value
+    }
+  }
   else if(plugin!=='weather'){
     card.path=$('path').value;card.template=$('template').value
     card.decimals=$('decimals').value===''?null:Number($('decimals').value)

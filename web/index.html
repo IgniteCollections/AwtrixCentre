@@ -6,7 +6,10 @@
 <link rel="stylesheet" href="/style.css">
 <header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong><span id="online">AWTRIX 2 检查中</span></div></header>
 <main id="dashboard">
-<div class="bar pageTitle"><h1>屏幕轮播</h1><a class="shopLink" href="#market">插件市场 ↗</a></div><div class="sub">AWTRIX 2</div>
+<div class="bar pageTitle"><h1>屏幕轮播</h1><a class="shopLink" href="#market">插件市场 ↗</a></div><div class="sub targets" role="group" aria-label="预览机型">
+<button id="model2" aria-pressed="true">AWTRIX 2</button>
+<button id="model3" aria-pressed="false">AWTRIX 3 · 离线预览</button>
+</div>
 <div class="grid">
 <section>
 <article><div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="文字模拟预览"></canvas></div></div>
@@ -45,8 +48,18 @@
 <div id="stockFields" hidden>
 <label>股票代码<textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
 <small>美股 AAPL · 澳股 BHP.AX · A 股 600519.SH、000001.SZ、920001.BJ。用逗号或换行分隔，最多 20 只。</small>
+<label>涨跌配色<select id="palette">
+<option value="market">按市场 · A 股红涨，美股和澳股绿涨</option>
+<option value="red-up">红涨绿跌</option>
+<option value="green-up">绿涨红跌</option>
+<option value="custom">自定义颜色</option>
+</select></label>
+<div id="colors" hidden>
+<label>上涨<input type="color" id="upColor" value="#20ff68"></label>
+<label>下跌<input type="color" id="downColor" value="#ff4040"></label>
+</div>
 <div id="quotes"></div>
-<small>保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。时间按本机时区显示。</small>
+<small>保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
 <label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
 <div id="custom">
