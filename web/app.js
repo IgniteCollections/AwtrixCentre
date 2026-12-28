@@ -1,6 +1,6 @@
 'use strict'
 const $ = id => document.getElementById(id)
-const names = {'ha-entity':'Home Assistant','weather':'天气','btc-usd':'BTC 美元价'}
+const isHA=id=>state.installed[id]?.source.provider==='ha.state'
 let state, chosen, editing, entities=[], initialized=false, serial=0
 async function api(action, data={}) {
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -56,7 +56,9 @@ async function refresh(){
   }
   if(JSON.stringify(next)===JSON.stringify(state))return
   if(next.status.sent!==state?.status.sent)chosen=next.status.last
+  const changed=JSON.stringify([state?.installed,state?.cards])!==JSON.stringify([next.installed,next.cards])
   state=next
+  if(changed) window.dispatchEvent(new Event('registrychange'))
   $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
   $('online').className=state.status.online?'ok':''
   $('error').textContent=state.status.error||''
@@ -76,7 +78,7 @@ async function refresh(){
     const remove=node('button','remove','×')
     remove.setAttribute('aria-label','删除'+c.name)
     remove.onclick=()=>{if(confirm('删除“'+c.name+'”？'))saveCards(state.cards.filter(a=>a!==c)).catch(fail)}
-    const icon=node('span','icon '+c.plugin,{'ha-entity':'⌂',weather:'☀','btc-usd':'₿'}[c.plugin])
+    const icon=iconFor(c.plugin)
     row.append(icon,pick,toggle,remove);$('list').append(row)
   }
 }
@@ -99,15 +101,15 @@ $('show').onclick=async()=>{
 }
 function choices(){
   const type=$('plugin').value
-  $('entityRow').hidden=type==='btc-usd';$('custom').hidden=type!=='ha-entity'
-  $('entity').required=type!=='btc-usd'
+  $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'
+  $('entity').required=isHA(type)
   $('entities').replaceChildren(...entities.filter(e=>type!=='weather'||e.id.startsWith('weather.')).map(e=>new Option(e.name,e.id)))
 }
 async function paths(value=''){
   const id=$('entity').value, rev=++serial
   $('path').replaceChildren(new Option('实体状态',''))
   if(value)$('path').append(new Option(value,value,true,true))
-  if(!id||$('plugin').value!=='ha-entity')return
+  if(!id||!isHA($('plugin').value)||$('plugin').value==='weather')return
   try{
     const fields=await api('fields',{entity:id})
     if(rev!==serial)return
@@ -115,30 +117,41 @@ async function paths(value=''){
     $('warning').textContent=''
   }catch(e){$('warning').textContent=e.message}
 }
-function edit(card){
+function edit(card,initial){
+  const installed=Object.values(state.installed)
+  if(!installed.length){location.hash='market';return}
+  $('plugin').replaceChildren(...installed.map(p=>new Option(p.name,p.id)))
+  $('plugin').disabled=Boolean(card)
   editing=card
   $('title').textContent=card?'编辑插件':'添加插件'
   $('warning').textContent=''
-  $('plugin').value=card?.plugin||'ha-entity'
-  $('name').value=card?.name||names[$('plugin').value]
+  $('plugin').value=card?.plugin||initial||installed[0].id
+  const plugin=state.installed[$('plugin').value]
+  $('name').value=card?.name||plugin.name.slice(0,40)
   $('entity').value=card?.entity||''
-  $('template').value=card?.template||'{value}'
-  $('decimals').value=card?.decimals??''
+  $('template').value=card?.template||plugin.display.template
+  $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
   $('aliases').value=Object.entries(card?.aliases||{}).map(([a,b])=>a+'='+b).join('\n')
   choices();paths(card?.path)
   $('editor').showModal()
   if(!entities.length&&state.ha)api('entities').then(data=>{entities=data;choices()}).catch(e=>$('warning').textContent=e.message)
 }
 $('entity').onchange=()=>paths()
-$('plugin').onchange=()=>{$('name').value=names[$('plugin').value];$('entity').value='';choices();paths()}
+$('plugin').onchange=()=>{
+  const plugin=state.installed[$('plugin').value]
+  $('name').value=plugin.name.slice(0,40)
+  $('template').value=plugin.display.template
+  $('decimals').value=plugin.display.decimals??''
+  $('aliases').value='';$('entity').value='';choices();paths()
+}
 $('close').onclick=()=>$('editor').close()
 $('add').onclick=()=>edit()
 $('card').onsubmit=async e=>{
   e.preventDefault()
   const plugin=$('plugin').value
   const card={id:editing?.id||crypto.randomUUID(),plugin,name:$('name').value,enabled:editing?.enabled??true}
-  if(plugin!=='btc-usd')card.entity=$('entity').value
-  if(plugin==='ha-entity'){
+  if(isHA(plugin))card.entity=$('entity').value
+  if(plugin!=='weather'){
     card.path=$('path').value;card.template=$('template').value
     card.decimals=$('decimals').value===''?null:Number($('decimals').value)
     card.aliases=Object.fromEntries($('aliases').value.split('\n').filter(a=>a.includes('=')).map(a=>[a.slice(0,a.indexOf('=')),a.slice(a.indexOf('=')+1)]))
@@ -146,11 +159,11 @@ $('card').onsubmit=async e=>{
   try{
     chosen=card.id
     await saveCards(editing?state.cards.map(c=>c.id===card.id?card:c):[...state.cards,card])
-    $('editor').close()
+    $('editor').close();location.hash='dashboard'
   }catch(e){$('warning').textContent=e.message}
 }
 async function poll(){
   try{await refresh()}catch(e){fail(e);$('online').className='';$('online').textContent='服务离线';state=undefined}
   setTimeout(poll,5000)
 }
-poll()
+window.addEventListener("DOMContentLoaded",poll)

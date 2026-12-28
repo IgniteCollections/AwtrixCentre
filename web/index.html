@@ -5,8 +5,8 @@
 <title>AwtrixCentre · 屏幕轮播</title>
 <link rel="stylesheet" href="/style.css">
 <header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong><span id="online">AWTRIX 2 检查中</span></div></header>
-<main>
-<h1>屏幕轮播</h1><div class="sub">AWTRIX 2</div>
+<main id="dashboard">
+<div class="bar pageTitle"><h1>屏幕轮播</h1><a class="shopLink" href="#market">插件市场 ↗</a></div><div class="sub">AWTRIX 2</div>
 <div class="grid">
 <section>
 <article><div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="文字模拟预览"></canvas></div></div>
@@ -26,6 +26,17 @@
 </form>
 </div>
 </main>
+<main id="market" hidden>
+<a class="back" href="#dashboard">← 返回轮播</a>
+<div class="bar pageTitle"><h1>插件市场</h1><div class="actions">
+<button id="import">导入清单</button><input type="file" hidden id="file" accept=".json,application/json">
+<button id="reload" class="dark">刷新目录</button></div></div>
+<div class="tools"><input id="search" type="search" aria-label="搜索插件" placeholder="搜索插件">
+<div class="tabs"><button aria-pressed="true">全部</button><button aria-pressed="false">已安装</button><button aria-pressed="false">可安装</button></div></div>
+<p id="notice" role="status"></p>
+<section id="catalog" aria-label="市场插件"></section>
+<a class="back" target="_blank" rel="noopener noreferrer" href="https://github.com/IgniteCollections/AwtrixCentre/blob/main/docs/plugins.md">↗ 插件开发指南</a>
+</main>
 <dialog id="editor">
 <form id="card">
 <div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
@@ -33,15 +44,16 @@
 <label>显示名称<input id="name" required maxlength="40"></label>
 <label id="entityRow">实体<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
 <div id="custom">
-<label>显示内容<select id="path"><option value="">实体状态</option></select></label>
+<label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
 <label>文字模板<input id="template" value="{value}" maxlength="64"></label>
 <label>小数位<select id="decimals"><option value="">原文</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label>状态映射（可选）<textarea id="aliases" placeholder="每行一组，例如 on=ON"></textarea></label>
 </div>
 <small>屏幕支持英文、数字和符号。中文状态可映射为英文。只选择适合公开展示的内容。</small>
 <p id="warning" role="alert"></p>
-<button class="dark wide">保存插件</button>
+<button class="dark wide">保存到轮播</button>
 </form>
 </dialog>
 <script src="/app.js"></script>
+<script src="/market.js"></script>
 </html>

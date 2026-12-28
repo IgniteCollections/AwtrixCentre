@@ -1,23 +1,68 @@
-# 插件契约 v0.1 草案
+# 开发 AwtrixCentre 插件
 
-插件描述如何把一个标量转换成屏幕文本。平台负责读取数据、缓存、调度和适配设备。第三方贡献者可以从[市场示例](../marketplace/README.md)开始，无需设备地址或固件工具链。
+一个插件是一个 UTF-8 JSON 清单。平台将用户授权的标量按模板格式化并投递给 AWTRIX 2。无需固件、服务器地址、JavaScript 或 Python 依赖。
 
-## 输入与边界
+## 第一个插件
 
-- 清单遵循 [JSON Schema](../marketplace/plugin.schema.json)。目录名、索引 id 与清单 id 一致，id 唯一，索引版本与清单版本一致。索引只引用本仓库的 plugins/{id}/plugin.json。未知契约版本应拒绝加载。
-- 用户在本地为 binding 选择一个只读数据源。ha.state 读取用户绑定实体的 state 或选择的属性路径。http.json 只读一个预先批准的 HTTPS GET 端点，按 RFC 6901 JSON Pointer 提取字段。插件无法指定地址、请求头、令牌或重定向目标。
-- 数据源按约定提供正确单位。平台拒绝空值、非有限数、不可用状态及缺失字段。原文模式保留字符串，布尔值转为 ON 或 OFF，数值模式接受十进制数字。不得把缺失行情显示为零。
-- 平台按 refreshSeconds 尝试刷新，同一绑定共享缓存并遵循供应方限流。maxAgeSeconds 必须至少等于刷新周期。上次成功读取后若刷新失败，暂停该卡片，成功后恢复。超龄时不再投递，不延长缓存寿命。
-- 按 decimals 四舍五入，保留末尾零，以纯文本替换唯一的 {value}。禁止执行表达式、脚本或 HTML。平台将 #RRGGBB 转为三个 0–255 整数，并由驱动处理超宽文本。插件不能直接访问 MQTT、控制亮度或发送系统命令。
+将下列内容存为 plugin.json。在[本机插件市场](http://127.0.0.1:7082/#market)选择「导入清单」，确认后绑定一个以百分数表示的电量实体。例如状态 72.3 会显示 BAT 72%。实体不可用时跳过该项。
 
-## V0.1 运行时
+```json
+{
+  "apiVersion": "awtrixcentre/v0.1",
+  "id": "demo-battery",
+  "version": "0.1.0",
+  "name": "设备电量",
+  "source": {"provider": "ha.state", "binding": "battery_percent"},
+  "refreshSeconds": 120,
+  "maxAgeSeconds": 360,
+  "display": {"template": "BAT {value}%", "color": "#26C670", "decimals": 0}
+}
+```
 
-centre.py 按固定白名单加载清单。绑定、取值和格式化由各内置适配器完成，BTC 适配器将不同来源的报价统一为美元数值。HA 插件省略 decimals 时按原文处理，实例可指定属性路径、模板和映射。天气读 weather 状态和 temperature 属性。刷新时间由清单决定。
+在仓库根目录运行 `python3 marketplace/registry.py /path/to/plugin.json` 可以先做与服务端相同的校验。导入只保存清单，实例由用户另行配置。原始 JSON 文件由开发者保留。不要把令牌、地址、实体名称或其他家庭数据写进插件。
 
-实机采用 /notify 单次队列，发送 data 字段和 repeat=1，force=false。相比调研阶段设想的临时应用，无需写入常驻应用。已提交的消息可能在暂停后完成最后一次滚动。仅只读查询允许重试。
+## 契约
 
-## 最小实现与验收
+以 [JSON Schema](../marketplace/plugin.schema.json) 为结构约束，[registry.py](../marketplace/registry.py) 还检查资源上限和字段关系。只允许声明的字段，禁止脚本、URL、请求头及自定义命令。
 
-以 HA 温度示例为第一条路径。绑定模拟状态，检查格式化文本与 RGB [86,207,255]，再交给模拟 Host。状态 unavailable、过期、缺失授权均应跳过显示。天气输入缺少 temperature 时跳过，BTC 输入 0 时应保留真实零值。拒绝重复 id、路径越界、额外脚本字段以及不支持的 apiVersion。
+| 字段 | 规则 |
+| --- | --- |
+| apiVersion、id、version | 当前为 awtrixcentre/v0.1，标识以小写字母起始，2 至 32 位小写字母、数字或连字符。版本格式为主.次.修订。 |
+| name | 1 至 64 字符，用于管理页，支持中文。 |
+| source | ha.state 或 http.json，binding 是本地数据绑定名。 |
+| refreshSeconds、maxAgeSeconds | 整数，30 ≤ 刷新秒数 ≤ 有效期 ≤ 86400。读取失败暂停投递，超龄数据不会重新发送。 |
+| display | template 为最多 48 个可打印 ASCII 字符，恰有一个 {value}。color 为 #RRGGBB。可选 decimals 为 0 至 6，四舍五入。省略时保留原文。 |
 
-未来的安装器应展示来源、版本、绑定和刷新频率，按版本锁定并允许回退。市场只分发声明，不运行第三方代码。实际安装机制、归属许可和升级策略在发布前另行确定。
+清单序列化后限 4096 字节。单次导入文件限 16 KiB。最多安装 128 个插件，所有插件共用 40 个轮播位置。数据不可用时不能用零代替。模板只做一次文本替换，不执行任何表达式。
+
+### Home Assistant
+
+ha.state 的 binding 描述输入用途。用户为每个实例选择实际实体、状态或属性路径。属性支持嵌套对象和数组，例如 /items/0/title。布尔值转成 ON 和 OFF。非英文文本使用完整值映射。单位由开发者写在模板里，用户应选择相符的输入。内置天气另有状态拼接和华氏转换。
+
+### HTTPS JSON
+
+例如将上面示例的 source 换成下列绑定，便可从形如 `{"battery":{"percent":72}}` 的响应提取数据。
+
+```json
+{"provider":"http.json","binding":"public_battery","pointer":"/battery/percent"}
+```
+
+管理员须在自己的私有 Compose 覆盖文件中配置服务环境变量，再重新创建服务。示例域名是占位符。
+
+```yaml
+services:
+  centre:
+    environment:
+      AC_HTTP_SOURCES: '{"public_battery":"https://example.org/status.json"}'
+```
+
+只授权可公开展示的无敏感内容的 JSON 文档。获得该绑定的插件可选择文档内的任意标量。仅支持 HTTPS GET，无 HA 授权头，不跟随重定向。请求有超时和响应大小上限。pointer 使用 RFC 6901。未授权的绑定不能安装。内置 BTC 由独立适配器读取多个固定报价源，不向第三方共享它的特权。
+
+## 投稿到公共目录
+
+1. 从最新 pre-release 创建分支，新增 marketplace/plugins/插件标识/plugin.json。先在管理台导入自测，提供正常、缺失与单位不匹配的示例。
+2. 在 [index.json](../marketplace/index.json) 加入同一 id、version、manifest 和 status。新插件使用 available。仅三个默认插件使用 builtin。
+3. 在仓库根目录运行 `python3 marketplace/registry.py --build`，提交源码清单、索引和生成的 catalog.json。用 `python3 -m unittest discover -s tests -v` 检查目录一致性及生命周期。
+4. 向 pre-release 发起 PR，说明数据来源、单位、刷新频率和授权。维护者复核后合入 main，用户点击「刷新目录」即可看到。无需发布新镜像。
+
+已安装的快照和本地导入清单不会随目录改变。删除市场条目不会远程删除用户配置。本版不自动升级。插件只能提供数据转换规则，新增可执行能力需单独提交平台代码审查。
