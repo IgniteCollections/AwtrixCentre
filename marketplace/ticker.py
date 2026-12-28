@@ -118,8 +118,18 @@ def frames(item):
     width = W - start
     delta = item['change']
     ink = change_ink(item)
-    price = strip(item['price'], WHITE)
+    price = strip(item['price'], rgb565(item['priceColor']) if item.get('priceColor') else WHITE)
     change = strip(delta, ink)
+    mode=item.get('displayMode','both')
+    if mode in ('price','change'):
+        columns=price if mode=='price' else change
+        end=max(0,len(columns)-width)
+        for offset in range(4-width,end+1):
+            buf=left.copy()
+            for x,column in enumerate(columns[max(0,offset):offset+width],start+max(0,-offset)):
+                buf[x::W]=column
+            yield buf, (2200 if end==0 and offset==0 else 1200 if offset in (0,end) else 110)
+        return
     # Pad short values and pause at the beginning and end of each field.
     second = max(width, len(price)) + 6
     columns = price + [[0]*H]*(second-len(price)) + change

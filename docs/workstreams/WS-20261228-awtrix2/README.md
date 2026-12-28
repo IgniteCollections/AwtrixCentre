@@ -33,3 +33,5 @@
 [AC-14 电池滚动显示](changes/AC-14-modify-battery/brief.md) 在 HomeAssistant助手中支持剩余容量、百分比和双读数三种横滚模式。
 
 [AC-15 多代码自选管理](changes/AC-15-modify-watchlists/brief.md) 改用逐项添加、批量校验、调整顺序和单项编辑。
+
+[AC-16 行情编辑器和设备图标](changes/AC-16-modify-plugin-editor/brief.md) 按代码设置显示内容与配色，预览 32×8 点阵，导入并试显设备图标。

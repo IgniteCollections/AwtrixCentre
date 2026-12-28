@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import coins, discovery, journal, entity, controls, registry, sounds, stocks, ticker, weather
+from marketplace import coins, discovery, icons, journal, entity, controls, registry, sounds, stocks, ticker, weather
 
 LOG = journal.Journal()
 NAV = threading.Lock()
@@ -130,6 +130,10 @@ def host(cfg, path, body):
     return request(cfg['host'] + '/api/v3/' + path, body)
 
 
+class HostStateError(ValueError):
+    pass
+
+
 def basic(cfg, field):
     # This Host occasionally returns empty or non-JSON HTTP 200 responses.
     # Retry only idempotent reads, never a notification.
@@ -142,7 +146,7 @@ def basic(cfg, field):
         except (OSError,ValueError):
             pass
     LOG.record('matrix' if field=='matrixInfo' else 'power',True)
-    raise ValueError('Host 状态读取失败 · '+field)
+    raise HostStateError('Host 状态读取失败 · '+field)
 
 
 def connected(cfg):
@@ -198,6 +202,19 @@ def validate(card, cfg=None):
     registry.require(type(card.get('enabled')) is bool,'配置格式错误')
     if card['plugin'] in MARKETS:
         options = stocks.palette(card)
+        settings=card.get('displayBySymbol',{})
+        registry.require(isinstance(settings,dict) and len(settings)<=20,'请检查逐项显示设置')
+        for symbol,mode in settings.items():
+            registry.require(symbol in symbols_for(card) and mode in ('both','price','change'),'请检查代码和显示内容')
+        overrides=card.get('styleBySymbol',{})
+        registry.require(isinstance(overrides,dict) and len(overrides)<=20,'请检查逐项配色')
+        for key,setting in overrides.items():
+            registry.require(isinstance(setting,dict) and key in symbols_for(card)
+                             and set(setting)<= {'priceColor','palette'},'请检查逐项配色')
+            price=setting.get('priceColor','#ffffff')
+            registry.require(isinstance(price,str) and re.fullmatch('#[a-fA-F0-9]{6}',price)
+                             and ticker.rgb565(price) and setting.get('palette','') in ('','red-up','green-up'),
+                             '请选择可见的价格颜色和有效涨跌配色')
         if options['palette']=='custom':
             pair = [ticker.rgb565(options[k]) for k in ('upColor','downColor')]
             if 0 in pair or pair[0]==pair[1]:
@@ -215,7 +232,7 @@ def validate(card, cfg=None):
         if card['plugin']=='weather' and not card['entity'].startswith('weather.'):
             raise ValueError('请选择 weather 实体')
     if is_entity:
-        entity.validate(card)
+        entity.validate(card,(CONFIG if cfg is None else cfg).get('customIcons'))
         if not isinstance(card.get('unit',''),str) or not re.fullmatch(r'[ -~]{0,12}',card.get('unit','')):
             raise ValueError('单位最多 12 个英文字符或符号')
     tpl = card.get('template',plugin['display']['template'])
@@ -312,7 +329,7 @@ def render(cfg, card, cache):
         if card.get('icon','auto')=='auto' and 'unit' in card:
             name=discovery.suggest(state,card.get('path',''))['icon']
         if name!='none':
-            frames=entity.frames(name,text,color)
+            frames=entity.frames(name,text,color,cfg.get('customIcons',{}).get(name,{}).get('pixels'))
             if frames:
                 extra.update(frames=frames,icon=name)
     now=time.time()
@@ -400,6 +417,15 @@ def market_result(cfg,card,replay=False):
                 result.update(price=amount,text=f"{key} ${amount}  24h {item['change']}")
             else:
                 result['text']=style['template'].replace('{value}',pointer(item,plugin['source']['pointer']))
+            tweak=card.get('styleBySymbol',{}).get(key,{})
+            if tweak.get('priceColor'):
+                result['priceColor']=tweak['priceColor']
+            if tweak.get('palette'):
+                result['palette']=tweak['palette']
+            mode=card.get('displayBySymbol',{}).get(key,'both')
+            if mode!='both':
+                result['displayMode']=mode
+                result['text']=key+' '+(result['price'] if mode=='price' else result['change'])
             return result
     return {'error':'等待可用报价，请查看自选列表'}
 
@@ -447,7 +473,7 @@ def activate(cfg,card,replay=False):
             if not fresh(result,time.time()):
                 raise ValueError(result['error'])
         elif card['plugin']=='ha-entity' and replay and card.get('middle','repeat')!='repeat':
-            entity.validate(card)
+            entity.validate(card,cfg.get("customIcons"))
             action=card['middle']
             if action in entity.ACTIONS:
                 # Never infer a target from event data or issue a second toggle on timeout.
@@ -699,6 +725,34 @@ def handle_action(action,data):
     cfg=CONFIG
     if action in ('install','uninstall','market','refresh'):
         return market(cfg, action, data)
+    if action=='import-icons':
+        updated,keys=icons.extend(cfg.get('customIcons',{}),data.get('items'))
+        save(cfg,dict(cfg,customIcons=updated))
+        return dict(keys=keys)
+    if action=='remove-icon':
+        key=data.get('key')
+        current=cfg.get('customIcons',{})
+        registry.require(key in current,'图标不存在')
+        registry.require(not any(c.get('icon')==key for c in cfg['cards']),'请先更换使用该图标的轮播项')
+        save(cfg,dict(cfg,customIcons={k:v for k,v in current.items() if k!=key}))
+        return dict(ok=True)
+    if action=='test-icon':
+        pixels=icons.check(data.get('pixels'))
+        # Only retry a missing state read. Never retry a dispatched notification.
+        deadline=time.monotonic()+12
+        for attempt in range(4):
+            with NAV:
+                if cfg is not CONFIG:
+                    raise ValueError('设置已更新，请重试')
+                try:
+                    require_display(cfg)
+                except HostStateError:
+                    if attempt==3 or time.monotonic()>=deadline:
+                        raise
+                else:
+                    show_bitmap(cfg,dict(frames=entity.frames(None,'88%', '#FFFFFF',pixels)))
+                    return dict(ok=True)
+            time.sleep(.5)
     if action=='inspect':
         registry.validate(data['manifest'])
         return {'ok':True}
@@ -712,7 +766,9 @@ def handle_action(action,data):
                     results[key]=market_result(cfg,card,replay=True)
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
-            return dict(recent=LOG.recent(3),icons=entity.PREVIEW,buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
+            custom=cfg.get('customIcons',{})
+            return dict(recent=LOG.recent(3),icons={**entity.PREVIEW,**{k:v['pixels'] for k,v in custom.items()}},
+                        customNames={k:v['name'] for k,v in custom.items()},buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
                         sounds=sounds.catalog(DATA),coinQuotes={k:COINS.get(k,{}) for k in watchlist(cfg,coins.ID)},
                         quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
@@ -757,6 +813,23 @@ def handle_action(action,data):
                     pass  # Keep the field selectable without guessing a unit.
             return dict(paths=paths, styles={p:discovery.suggest(state,p) for p in ['', *paths]})
         return paths
+    elif action=='market-preview':
+        kind=data.get('plugin')
+        registry.require(kind in MARKETS,'请选择行情插件')
+        symbol=(coins if kind==coins.ID else stocks).symbols([data.get('symbol')])[0]
+        card=validate(dict(id='preview',name='preview',plugin=kind,enabled=True,symbols=[symbol],
+                           decimals=data.get('decimals'),palette=data.get('palette','market'),
+                           upColor=data.get('upColor'),downColor=data.get('downColor'),
+                           styleBySymbol={symbol:data.get('style',{})},
+                           displayBySymbol={symbol:data.get('mode','both')}),cfg)
+        result=market_result(cfg,card)
+        sample='symbol' not in result
+        if sample:
+            result=dict(symbol=symbol,crypto=kind==coins.ID,price='123.45',change='+1.23%',
+                        displayMode=data.get('mode','both'),**stocks.palette(card))
+            custom=card['styleBySymbol'][symbol]
+            result.update({k:v for k,v in custom.items() if v})
+        return dict(sample=sample,frames=list(ticker.frames(result)),price=result['price'],change=result['change'])
     elif action=='symbols':
         # Preview the same syntax as the scheduler, without fetching or storing quotes.
         kind, items = data.get('plugin'), data.get('symbols')
@@ -839,7 +912,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
-        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/watchlist.js':('watchlist.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
+        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/icon-import.js':('icon-import.js','text/javascript'),'/watchlist.js':('watchlist.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
         if self.path=='/sounds.zip':
             with LOCK:
                 return self.respond(200,sounds.archive(DATA),'application/zip')
