@@ -1,0 +1,23 @@
+{
+  "apiVersion": "awtrixcentre/v0.1",
+  "plugins": [
+    {
+      "id": "ha-temperature",
+      "version": "0.1.0",
+      "manifest": "plugins/ha-temperature/plugin.json",
+      "status": "preview"
+    },
+    {
+      "id": "weather",
+      "version": "0.1.0",
+      "manifest": "plugins/weather/plugin.json",
+      "status": "preview"
+    },
+    {
+      "id": "btc-usd",
+      "version": "0.1.0",
+      "manifest": "plugins/btc-usd/plugin.json",
+      "status": "preview"
+    }
+  ]
+}
