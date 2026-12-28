@@ -21,7 +21,9 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import registry
+from marketplace import registry, stocks
+
+QUOTES = {}
 
 CATALOG = registry.collection(json.loads((registry.ROOT/'catalog.json').read_text()))
 PLUGINS = {key: CATALOG[key] for key in registry.BUILTINS}
@@ -60,7 +62,7 @@ def market(cfg, action, data):
         registry.require(key not in current,'已经安装该插件')
         registry.require(len(current)<128,'最多安装 128 个插件')
         src = item['source']
-        if src['provider']=='http.json' and key!='btc-usd':
+        if src['provider']=='http.json' and key not in ('btc-usd','stocks'):
             registry.require(src['binding'] in HTTP_SOURCES,'管理员尚未授权该 HTTPS 数据源')
         current[key] = item
         save(cfg,dict(cfg,installed=current))
@@ -190,6 +192,8 @@ def validate(card, cfg=None):
     registry.require(plugin, '请先从市场安装该插件')
     if not re.fullmatch('[a-z0-9-]{1,40}',card['id']) or not 1 <= len(card['name'].strip()) <= 40:
         raise ValueError('请检查名称')
+    if card['plugin']=='stocks':
+        return dict(card,symbols=stocks.symbols(card.get('symbols')))
     if plugin['source']['provider']=='ha.state':
         if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',card['entity']):
             raise ValueError('请选择一个实体')
@@ -274,7 +278,54 @@ def send(cfg,card,result):
         if cfg is not CONFIG:
             return
         notify(cfg,result)
+        if card['plugin']=='stocks':
+            RESULTS[card['id']]=result
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
+
+
+def stock_result(cfg, card):
+    """Advance only after an acknowledged send; skip failed or expired symbols."""
+    plugin = installed(cfg)['stocks']
+    keys = card['symbols']
+    with LOCK:
+        last = RESULTS.get(card['id'],{}).get('symbol')
+        start = keys.index(last) + 1 if last in keys else 0
+        for key in keys[start:]+keys[:start]:
+            item = QUOTES.get(key,{})
+            if fresh(item,time.time()):
+                text = plugin['display']['template'].replace('{value}',pointer(item,plugin['source']['pointer']))
+                return dict(item,text=text,color=plugin['display']['color'])
+    return {'error':'等待可用报价，请查看自选股详情'}
+
+
+def watchlist(cfg):
+    return list(dict.fromkeys(symbol for c in cfg['cards']
+                              if c['enabled'] and c['plugin']=='stocks' for symbol in c['symbols']))
+
+
+def refresh_stocks():
+    # One request at a time, independent of Host scheduling and other data sources.
+    while True:
+        time.sleep(1)
+        with LOCK:
+            cfg = CONFIG
+            keys = watchlist(cfg)
+            for key in list(QUOTES):
+                if key not in keys:
+                    del QUOTES[key]
+            key = next((k for k in keys if QUOTES.get(k,{}).get('next',0)<=time.time()),None)
+        if key is None:
+            continue
+        plugin = installed(cfg)['stocks']
+        try:
+            item = stocks.fetch(key,request)
+        except Exception as exc:
+            item = {'error':str(exc) if type(exc) is ValueError else '行情源暂不可用'}
+        now = time.time()
+        with LOCK:
+            if key in watchlist(CONFIG):
+                QUOTES[key] = dict(item,updated=int(now),until=now+plugin['maxAgeSeconds'],
+                                   next=now+plugin['refreshSeconds'])
 
 
 def cycle():
@@ -289,6 +340,8 @@ def cycle():
         cards=[c for c in cfg['cards'] if c['enabled']]
         cache={}
         for card in cards:
+            if card['plugin']=='stocks':
+                continue
             key=card['id']
             if RESULTS.get(key,{}).get('next',0)>time.time():
                 continue
@@ -311,10 +364,16 @@ def cycle():
             check=time.monotonic()+25
         if time.monotonic()<deadline or not cards:
             continue
-        for _ in cards:
-            card=cards[index%len(cards)]
+        slots = []
+        for c in cards:
+            count = 1
+            if c['plugin']=='stocks':
+                count = sum(fresh(QUOTES.get(k,{}),time.time()) for k in c['symbols'])
+            slots.extend([c]*count)
+        for _ in slots:
+            card=slots[index%len(slots)]
             index+=1
-            result=RESULTS.get(card['id'],{})
+            result=stock_result(cfg,card) if card['plugin']=='stocks' else RESULTS.get(card['id'],{})
             if fresh(result,time.time()):
                 try:
                     send(cfg,card,result)
@@ -360,8 +419,19 @@ def api(action,data):
         return {'ok':True}
     if action=='status':
         with LOCK:
-            return dict(installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
-                        results=dict(RESULTS),status=dict(STATUS))
+            cfg=CONFIG
+            results=dict(RESULTS)
+            for card in cfg['cards']:
+                if card['enabled'] and card['plugin']=='stocks':
+                    key=card['id']
+                    last=results.get(key,{}).get('symbol')
+                    latest=QUOTES.get(last,{})
+                    if fresh(latest,time.time()):
+                        results[key]=dict(latest,color=installed(cfg)['stocks']['display']['color'])
+                    else:
+                        results[key]=stock_result(cfg,card)
+            return dict(quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
+                        results=results,status=dict(STATUS))
     if action=='connect':
         new=dict(cfg,host=origin(data['host']),ha=origin(data['ha']),interval=int(data['interval']))
         if not 15<=new['interval']<=3600:
@@ -387,9 +457,17 @@ def api(action,data):
         cards=[validate(c,cfg) for c in data['cards']]
         if len(cards)>40 or len({c['id'] for c in cards})!=len(cards):
             raise ValueError('最多 40 项，标识不可重复')
+        all_symbols={k for c in cards if c['plugin']=='stocks' for k in c['symbols']}
+        registry.require(len(all_symbols)<=stocks.LIMIT, '所有自选组合计最多 20 只股票')
         save(cfg,dict(cfg,cards=cards))
     elif action=='show':
         card=next(c for c in cfg['cards'] if c['id']==data['id'])
+        if card['plugin']=='stocks':
+            result=stock_result(cfg,card)
+            if not fresh(result,time.time()):
+                raise ValueError(result['error'])
+            send(cfg,card,result)
+            return {'ok':True}
         result=RESULTS.get(card['id'],{})
         if not fresh(result,time.time()):
             result=render(cfg,card,{})
@@ -448,5 +526,6 @@ if __name__=='__main__':
     CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
         host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
+    threading.Thread(target=refresh_stocks,daemon=True).start()
     threading.Thread(target=cycle,daemon=True).start()
     server.serve_forever()

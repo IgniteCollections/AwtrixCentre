@@ -1,6 +1,6 @@
-# AwtrixCentre · V0.2
+# AwtrixCentre · V0.3
 
-在 AWTRIX 2 时钟上轮播 Home Assistant 实体、天气和 BTC 美元报价。单个 Docker 服务包含本地管理页面和调度器，沿用现有 Java Host，无需刷机。非官方社区项目。
+在 AWTRIX 2 时钟上轮播 Home Assistant 实体、天气、BTC 美元报价和[美股、澳股及 A 股](docs/stocks.md)。单个 Docker 服务包含本地管理页面和调度器，沿用现有 Java Host，无需刷机。非官方社区项目。
 
 ## 启动
 
@@ -17,6 +17,7 @@
 | HA 门磁 | binary_sensor.door 的状态 | DOOR {value}，分行填写 on=OPEN 和 off=CLOSED | DOOR OPEN |
 | HA 媒体 | media_player.speaker 的 /media_title | {value}，原文 | Radio |
 | 天气 | weather.home | 自动读取天气状态和温度，华氏度转换为摄氏度 | SUNNY 24.5C |
+| 股票行情 | AAPL、BHP.AX、600519.SH | 按输入顺序逐只展示 | AAPL 102.50 +2.50% |
 | BTC | BTC 美元价 | 自动选用可用报价源 | BTC $62001 |
 
 HA 支持任意域的状态和属性中的标量，包括数组里的字段。仅能读取当前令牌有权限的内容。图片、摄像头视频、整份对象、历史曲线及控制服务不在范围内。此版本使用原屏英数文本，最长 80 字符。中文等非 ASCII 值需按完整值配置英文映射；不会将无法渲染的字符直接投到设备。

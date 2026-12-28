@@ -1,0 +1,7 @@
+profile: desktop-standard
+journeys: [{id: AC-UI-03, version: 1}]
+reference: design/reference.png
+required_checkpoints: [stocks, mobile]
+evidence_directory: design/validation-evidence
+visual_acceptance: [三市场代码可读, 小屏无溢出]
+interaction_acceptance: [安装, 编辑多代码, 保存, 回读, 轮播]

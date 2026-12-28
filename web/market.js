@@ -1,5 +1,6 @@
 'use strict'
 const symbols=new Map([
+  ['stocks',[0,15,7,11,144,224,160,320,0]],
   ['ha-humidity',[16,16,40,68,130,130,146,68,56]],
   ['ha-temperature',[56,40,40,56,56,84,92,68,56]],
   ['ha-power',[12,28,56,112,254,28,56,48,32]],
@@ -31,12 +32,13 @@ async function task(fn){
   try{await fn()}catch(e){notice(e.message,true)}finally{busy=false}
 }
 function sourceLabel(p){
+  if(p.id==='stocks')return '美股 · 澳股 · A 股'
   return p.source.provider==='ha.state'?'Home Assistant':p.id==='btc-usd'?'BTC / USD':'HTTPS · '+p.source.binding
 }
 async function install(item,local=false){
   const label=sourceLabel(item)
   if(!confirm('安装「'+item.name+'」 v'+item.version+'？\n'+label+' · 每 '+item.refreshSeconds+' 秒刷新\n'
-      +(local?'本地清单 · '+item.id+'\n':'')+'模板：'+item.display.template+'\n配置并保存后才会加入轮播。'))return
+      +(local?'本地清单 · '+item.id+'\n':'')+(item.id==='stocks'?'自选代码将提交给行情服务商，报价可能延迟。':'模板：'+item.display.template)+'\n配置并保存后才会加入轮播。'))return
   await api('install',local?{manifest:item}:{id:item.id})
   filter=0
   await refresh()

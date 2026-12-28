@@ -2,6 +2,12 @@
   "apiVersion": "awtrixcentre/v0.1",
   "plugins": [
     {
+      "id": "stocks",
+      "manifest": "plugins/stocks/plugin.json",
+      "version": "0.1.0",
+      "status": "available"
+    },
+    {
       "id": "ha-humidity",
       "manifest": "plugins/ha-humidity/plugin.json",
       "version": "0.1.0",

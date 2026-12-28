@@ -85,3 +85,11 @@ a:hover{text-decoration:underline}
 #market .pageTitle{margin-bottom:18px}
 .actions{gap:5px}.actions button{padding:9px 12px}
 }
+#symbols{font:16px/1.45 ui-monospace,monospace;resize:vertical}
+#quotes{margin:16px 0 10px;max-height:30vh;overflow:auto}
+.quote{padding:9px 12px;display:grid;grid-template-columns:1fr auto auto;gap:3px 14px;align-items:center;border:1px solid #dde2de;border-radius:9px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.quote b{overflow-wrap:anywhere;min-width:0}
+.quote small{grid-column:1/-1;font-size:12px;margin:0}
+.quote .emptyQuote{grid-column:2/-1}
+.gain{color:#097337}.loss{color:#b72b1f}
+@media(max-width:500px){.quote{font-size:13px;gap:4px 7px;padding:9px 7px}}
