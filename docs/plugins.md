@@ -66,3 +66,10 @@ services:
 4. 向 pre-release 发起 PR，说明数据来源、单位、刷新频率和授权。维护者复核后合入 main，用户点击「刷新目录」即可看到。无需发布新镜像。
 
 已安装的快照和本地导入清单不会随目录改变。删除市场条目不会远程删除用户配置。本版不自动升级。插件只能提供数据转换规则，新增可执行能力需单独提交平台代码审查。
+
+
+## 股票行情适配器
+
+[stocks 清单](../marketplace/plugins/stocks/plugin.json) 仍使用 awtrixcentre/v0.1 的 http.json、stock_quote 绑定和 /text 指针。服务内置的 [行情适配器](../marketplace/stocks.py) 将市场数据标准化为含 symbol、currency、price、change、asOf、source 和 text 的对象。股票代码列表是用户保存在本地轮播实例上的配置，不包含在公共清单中。
+
+旧版仅刷新目录不能取得新的平台适配器。需更新至 V0.3 及以上并重建容器，保留 settings 卷。安装时只授权固定的 stocks 标识使用该适配器，第三方清单不能自行声明新的联网权限。
