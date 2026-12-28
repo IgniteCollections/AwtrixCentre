@@ -105,7 +105,7 @@ def frames(item):
 
 def commands(item):
     actions = []
-    for pixels,ms in frames(item):
+    for pixels,ms in item.get("frames", frames(item)):
         actions.extend([{'type':'bmp','position':[0,0],'size':[W,H],'data':pixels},
                         {'type':'show'},{'type':'wait','ms':ms}])
     return {'draw':actions+[{'type':'exit'}]}

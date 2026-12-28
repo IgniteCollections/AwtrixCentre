@@ -1,0 +1,4 @@
+journey: AC-UI-06
+profile: desktop-standard
+viewports: [[1487,1058],[390,844]]
+steps: [依次打开天气卡片, 核对图标与温度, 预览离线机型, 验证离线禁止发送]

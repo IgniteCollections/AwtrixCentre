@@ -17,7 +17,7 @@
 | HA 温度 | sensor.room_temperature 的状态 | IN {value}C，1 位小数，源单位 °C | IN 22.2C |
 | HA 门磁 | binary_sensor.door 的状态 | DOOR {value}，分行填写 on=OPEN 和 off=CLOSED | DOOR OPEN |
 | HA 媒体 | media_player.speaker 的 /media_title | {value}，原文 | Radio |
-| 天气 | weather.home | 自动读取天气状态和温度，华氏度转换为摄氏度 | SUNNY 24.5C |
+| 天气 | weather.home | 彩色天气图标与摄氏温度，静止显示约 5 秒 | ☀️ 24.5°C |
 | 股票行情 | AAPL、BHP.AX、600519.SH | 左侧固定代码，右侧价格与涨跌幅向左滚动 | AAPL 102.50 → +2.50% |
 | BTC | BTC 美元价 | 自动选用可用报价源 | BTC $62001 |
 

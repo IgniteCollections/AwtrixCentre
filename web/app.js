@@ -34,11 +34,11 @@ function previewRGB(v){
   const r=v>>11,g=(v>>5)&63,b=v&31
   return offline?[(r<<3)|(r>>2),(g<<2)|(g>>4),(b<<3)|(b>>2)]:[r*8,g*4,b*8]
 }
-let stockTimer
-function stockPreview(result){
+let bitmapTimer
+function bitmapPreview(result){
   const key=JSON.stringify([result.text,result.palette,result.upColor,result.downColor])
   if(lastText===key)return
-  clearTimeout(stockTimer)
+  clearTimeout(bitmapTimer)
   lastText=key
   width=0
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -55,12 +55,12 @@ function stockPreview(result){
       dots.arc((i%32+.5)*25,(Math.floor(i/32)+.5)*25,9,0,Math.PI*2)
       dots.fill()
     }
-    stockTimer=setTimeout(()=>frame((index+1)%sequence.length),still?1800:ms)
+    if(sequence.length>1)bitmapTimer=setTimeout(()=>frame((index+1)%sequence.length),still?1800:ms)
   }
   frame(0)
 }
 function preview(text,ink){
-  clearTimeout(stockTimer)
+  clearTimeout(bitmapTimer)
   if(text+ink===lastText)return
   lastText=text+ink; color=ink; offset=0
   ctx.clearRect(0,0,900,10)
@@ -90,7 +90,7 @@ function selectCard(){
   const r=state.results[chosen]
   $('current').textContent=c?.name||'尚无插件'
   $('show').disabled=offline||!c
-  if(r?.frames)stockPreview(r)
+  if(r?.frames)bitmapPreview(r)
   else preview(r?.text||'--',r?.color||'#63ffab')
 }
 async function refresh(){
@@ -150,12 +150,12 @@ $('show').onclick=async()=>{
   try{
     await api('show',{id:chosen})
     await refresh()
-    const stock=state.results[chosen]?.frames
-    if(stock){
+    const frames=state.results[chosen]?.frames
+    if(frames){
       lastText=''
-      stockPreview(state.results[chosen])
+      bitmapPreview(state.results[chosen])
     }
-    $('error').textContent=stock?'已提交股票滚动':'已提交，等待当前应用结束'
+    $('error').textContent=frames?.length===1?'已提交天气图标':frames?'已提交股票滚动':'已提交，等待当前应用结束'
   }
   catch(e){fail(e)}finally{$('show').disabled=offline}
 }

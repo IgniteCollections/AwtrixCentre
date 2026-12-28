@@ -100,7 +100,7 @@ class FixedTicker(unittest.TestCase):
         item=dict(symbol='AAPL',price='345.67',change='+0.95%')
         with patch.object(c,'host',side_effect=[OSError(),b'ok']) as h:
             with self.assertRaises(OSError):
-                c.show_stock({},item)
+                c.show_bitmap({},item)
             h.assert_called_once()
             self.assertEqual(h.call_args.args[1],'notify')
             self.assertTrue(h.call_args.args[2]['drawing'])

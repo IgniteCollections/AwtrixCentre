@@ -1,0 +1,9 @@
+{
+  "journey":"AC-UI-06",
+  "ticket":"PER-760",
+  "browserRun":"20261228-145441",
+  "screenshots":["sunny.png","rainy.png","snowy.png","partlycloudy.png","offline.png"],
+  "conditions":15,
+  "hardwareRun":"20261228-145558",
+  "result":"pass"
+}
