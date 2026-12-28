@@ -1,0 +1,9 @@
+workstreams:
+  - id: WS-20261228-awtrix2
+    name: AWTRIX 2 集成
+    aliases: [Host, Matrix]
+    change_prefix: AC
+    path: docs/workstreams/WS-20261228-awtrix2
+    status: active
+    active_change: null
+    latest_change: AC-01-investigate-host
