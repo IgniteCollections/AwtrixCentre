@@ -4,33 +4,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AwtrixCentre · 屏幕轮播</title>
 <link rel="stylesheet" href="/style.css">
-<header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong><span id="online">AWTRIX 2 检查中</span></div></header>
+<header><div><strong><canvas id="logo" width="44" height="36"></canvas>AwtrixCentre</strong>
+<nav aria-label="管理页面">
+<a href="#dashboard"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M12 18v3"/></svg>屏幕轮播</a>
+<a href="#market"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>插件市场</a>
+<a href="#logs"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M1 5h.1M1 12h.1M1 19h.1"/></svg>运行日志</a>
+<a href="#settings"><svg viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>连接设置</a>
+</nav>
+<select id="target" aria-label="切换设备"><option value="2">AWTRIX 2</option><option value="3">AWTRIX 3 · 离线</option></select>
+</div></header>
+<aside id="offline" hidden>AWTRIX 3 仅离线预览，轮播与日志来自 AWTRIX 2。切回 AWTRIX 2 后可编辑。</aside>
 <main id="dashboard">
-<div class="bar pageTitle"><h1>屏幕轮播</h1><a class="shopLink" href="#market">插件市场 ↗</a></div><div class="sub targets" role="group" aria-label="预览机型">
-<button id="model2" aria-pressed="true">AWTRIX 2</button>
-<button id="model3" aria-pressed="false">AWTRIX 3 · 离线预览</button>
-</div>
+<div class="bar pageTitle"><h1>屏幕轮播</h1><span id="online" role="status">检查连接中</span></div>
 <div class="grid">
 <section>
-<article><div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="文字模拟预览"></canvas></div></div>
-<div class="bar"><h2 id="current">尚无插件</h2><button id="show" disabled>立即显示</button></div>
+<article>
+<div class="stage"><div class="bar"><span>点阵预览</span><span id="matrixLabel">32 × 8 LED</span></div>
+<div class="mint"><div class="device"><canvas id="matrix" width="800" height="200" aria-label="点阵模拟预览"></canvas></div></div>
+</div>
+<div class="bar"><div><small>当前预览</small><h2 id="current">尚无插件</h2></div><button id="show" disabled>立即显示</button></div>
 <div id="keys">
 <button type="button" data-key="left">‹ 上一项</button>
 <button type="button" data-key="middle">中键 · 重播</button>
 <button type="button" data-key="right">下一项 ›</button>
 </div>
-<details id="physical"><summary>实体按键 <span id="keyStatus"></span></summary>
-<small>监听 AWTRIX 2 的短按。左右切换已启用的插件，中键执行当前插件动作。原 Host 仍会响应，长按中键保留给系统菜单。</small>
-<label>控制器 MQTT 端口<input id="buttonPort" type="number" min="1" max="65535" value="7001"></label>
-<button type="button" id="bind">启用实体按键</button>
-<small id="keyNote" role="status"></small>
-</details></article>
-<div class="bar heading"><h2>轮播列表</h2><button id="add" class="dark">＋ 添加插件</button></div>
-<div id="list"></div>
-<p id="error" role="alert"></p>
-</section>
-<form id="connect">
-<h2>连接设置</h2>
+</article>
+<p id="error" role="alert"></p></section>
+<section class="queue"><div class="bar"><h2>轮播列表</h2><button id="add" class="dark">＋ 添加插件</button></div>
+<small id="summary"></small><div id="list"></div></section>
+</div>
+<section class="panel"><div class="bar"><h2>最近活动</h2><a href="#logs">全部日志 →</a></div><div id="recent"></div></section>
+</main>
+<main id="settings" hidden>
+<div class="pageTitle"><h1>连接设置</h1></div>
+<div class="grid"><form id="connect">
+<h2>服务连接</h2>
 <label>AWTRIX 2 Host<input id="host" placeholder="http://awtrix2.local:7000" type="url" required></label>
 <label>Home Assistant URL<input id="ha" placeholder="http://homeassistant.local:8123" type="url" required></label>
 <label>长期访问令牌<input id="token" type="password" autocomplete="new-password" placeholder="已配置时留空即可"></label>
@@ -38,10 +46,21 @@
 <button class="dark wide">保存并连接</button>
 <p id="message" role="status"></p>
 </form>
-</div>
+<section><article><div class="bar"><h2>AWTRIX 2</h2></div>
+<dl id="health"></dl><details id="physical"><summary>实体按键 <span id="keyStatus"></span></summary>
+<small>监听 AWTRIX 2 的短按。左右切换已启用的插件，中键执行当前插件动作。原 Host 仍会响应，长按中键保留给系统菜单。</small>
+<label>控制器 MQTT 端口<input id="buttonPort" type="number" min="1" max="65535" value="7001"></label>
+<button type="button" id="bind">启用实体按键</button>
+<small id="keyNote" role="status"></small>
+</details></article></section></div></main>
+<main id="logs" hidden>
+<div class="bar pageTitle"><h1>运行日志</h1><button id="getLogs">刷新日志</button></div>
+<div class="tools"><input type="search" id="logSearch" aria-label="搜索日志" placeholder="搜索模块或事件">
+<select id="level" aria-label="日志级别"><option value="all">全部级别</option><option value="info">正常</option><option value="error">异常</option></select></div>
+<section class="panel"><div class="bar"><h2>AWTRIX 2</h2><small id="retention" role="status"></small></div><div id="history"></div></section>
 </main>
 <main id="market" hidden>
-<a class="back" href="#dashboard">← 返回轮播</a>
+
 <div class="bar pageTitle"><h1>插件市场</h1><div class="actions">
 <button id="import">导入清单</button><input type="file" hidden id="file" accept=".json,application/json">
 <button id="reload" class="dark">刷新目录</button></div></div>
@@ -54,7 +73,7 @@
 <dialog id="editor">
 <form id="card">
 <div class="bar"><h2 id="title">添加插件</h2><button id="close" type="button" aria-label="关闭">×</button></div>
-<label>插件<select id="plugin"><option value="ha-entity">Home Assistant 实体</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
+<label>插件<select id="plugin"><option value="ha-entity">HomeAssistant助手</option><option value="weather">天气 · HA</option><option value="btc-usd">数字货币行情</option></select></label>
 <label>显示名称<input id="name" required maxlength="40"></label>
 <div id="stockFields" hidden>
 <label><span id="symbolLabel">股票代码</span><textarea id="symbols" rows="3" maxlength="512" autocomplete="off" spellcheck="false" placeholder="AAPL, BHP.AX, 600519.SH"></textarea></label>
@@ -80,20 +99,20 @@
 <small id="stockTime">保存后按顺序轮播。涨跌幅相对前收，行情可能延迟。报价及抓取时间均为本机时间，超过 7 天的报价暂停展示。</small>
 </div>
 <div id="haBrowse" hidden>
-<div class="haHead"><b>从 Home Assistant 选择</b><button type="button" id="syncHA">刷新目录</button></div>
+<div class="haHead"><b>选择设备</b><button type="button" id="syncHA">刷新目录</button></div>
 <div class="haPair"><label>房间<select id="room"></select></label><label>设备<select id="device"></select></label></div>
-<label>实体<select id="pickEntity"></select></label>
+<div class="haHead"><b>设备图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
+<div id="iconGrid" role="group" aria-label="设备图标"></div>
+<label>显示信息<select id="pickEntity"></select></label>
 <small id="directoryNote" role="status"></small>
 </div>
-<label id="entityRow">实体 ID<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
+<label id="entityRow">搜索或输入实体 ID<input id="entity" list="entities" placeholder="搜索名称或输入实体 ID" autocomplete="off"><datalist id="entities"></datalist></label>
 <label id="pathRow">显示内容<select id="path"><option value="">实体状态</option></select></label>
 <div id="haFormat" hidden>
 <div class="haHead"><label>单位<input id="unit" maxlength="12" placeholder="无"></label><button type="button" id="autoStyle" disabled>恢复自动匹配</button></div>
 <small id="styleNote" role="status"></small>
 </div>
 <div id="haFields" hidden>
-<div class="haHead"><b>实体图标</b><label>文字颜色<input id="haColor" type="color" value="#43e38a"></label></div>
-<div id="iconGrid" role="group" aria-label="实体图标"></div>
 <label>事件推送<select id="push">
 <option value="off">关闭 · 仅轮播</option><option value="change">所选值变化</option>
 <option value="equals">变为指定值</option><option value="below">降至阈值以下</option>

@@ -27,3 +27,5 @@
 [AC-11 多币种行情](changes/AC-11-implement-multicoin/change.md) 支持美元现货自选列表、固定币标、24 小时涨跌幅和配色。
 
 [AC-12 HA 房间与设备](changes/AC-12-implement-ha-browser/brief.md) 支持从房间、设备选择实体和属性，按内容建议可覆盖的图标、单位和精度。
+
+[AC-13 管理后台与 HomeAssistant助手](changes/AC-13-modify-console/brief.md) 分离设备预览、插件市场、日志、设置，支持设备主实体推荐和本地限量日志。

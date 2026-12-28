@@ -18,7 +18,7 @@
 | [室内湿度](plugins/ha-humidity/plugin.json) | HA 相对湿度，百分数 | RH 48% |
 | [家庭用电](plugins/ha-power/plugin.json) | HA 瞬时功率，瓦 | PWR 835W |
 | [HA 室内温度](plugins/ha-temperature/plugin.json) | HA 摄氏度 | IN 22.1C |
-| [Home Assistant 实体](plugins/ha-entity/plugin.json) | 任意授权实体状态或属性 | 自定义 |
+| [HomeAssistant助手](plugins/ha-entity/plugin.json) | 任意授权实体状态或属性 | 自定义 |
 | [天气](plugins/weather/plugin.json) | HA weather 实体 | SUNNY 25.0C |
 | [比特币美元价格](plugins/btc-usd/plugin.json) | 内置报价源 | BTC $62001 |
 

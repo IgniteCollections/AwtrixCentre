@@ -48,7 +48,6 @@ form{padding:18px}.row small{font-size:13px}article .bar{padding:12px}}
 .pageTitle h1{margin:0}
 a{color:#097733;font-weight:650;text-decoration:none}
 a:hover{text-decoration:underline}
-.shopLink{padding:10px 15px;border-radius:10px;border:1px solid #aadaba;background:#e0f9e5}
 .back{display:inline-block;font-size:18px;margin-top:30px}
 #market .pageTitle{margin:18px 0 28px}
 .actions,.tools,.tabs,.entry{display:flex;align-items:center;gap:12px}
@@ -93,9 +92,6 @@ a:hover{text-decoration:underline}
 .quote .emptyQuote{grid-column:2/-1}
 .gain{color:#097337}.loss{color:#b72b1f}
 @media(max-width:500px){.quote{font-size:13px;gap:4px 7px;padding:9px 7px}}
-.targets{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
-.targets button{font-size:14px;color:#454d46;border-color:#cdd4cd;padding:7px 11px;border-radius:20px}
-.targets [aria-pressed=true]{color:#15582f;border-color:#8bc99d;background:#dcfae5}
 #colors:not([hidden]){display:flex;gap:16px}
 #colors label{flex:1}
 #colors input{height:40px;padding:3px;cursor:pointer}
@@ -113,7 +109,6 @@ summary{font-weight:600;cursor:pointer}
 @media(max-width:420px){#keys{padding:0 10px 12px;gap:5px}#keys button{font-size:13px;padding:8px 5px}}
 .haHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 8px}
 #haFields .haHead label{margin:0;min-width:0;flex:1}
-#haFields .haHead:first-child label{display:flex;align-items:center;justify-content:flex-end;font-size:14px;gap:8px}
 #haColor{width:46px;height:32px;padding:2px;margin:0}
 #iconGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #iconGrid button{display:grid;justify-items:center;align-content:center;gap:4px;padding:6px 0;min-height:63px;border:1px solid #d1d6d1;font-size:13px}
@@ -130,3 +125,125 @@ summary{font-weight:600;cursor:pointer}
 #haFormat .haHead{align-items:end}
 #haFormat button,#syncHA{flex:none;padding:9px 12px;font-size:14px}
 @media(max-width:520px){.haPair{grid-template-columns:minmax(0,1fr)}}
+
+/* Console */
+:root{--ink:#142332;--muted:#627386;--line:#dfe6ed;--accent:#087c60;--pale:#e5f6ef;--shadow:0 2px 4px #14305104,0 8px 24px #14305105}
+body{background:#f4f7fa;color:var(--ink);font-size:15px;line-height:1.45;padding-bottom:48px}
+header{border-color:var(--line)}
+header div,main{max-width:1200px}
+header div{height:76px}
+strong{font-size:21px;gap:9px;letter-spacing:-.8px}
+#logo{width:33px;height:auto}
+nav,nav a{display:flex;align-items:center}
+nav{gap:8px}
+nav a{gap:8px;padding:10px 14px;color:#526579;border-radius:10px;font-size:15px}
+nav a:hover,a:hover{color:var(--accent);text-decoration:none}
+nav a:hover{background:#f2f7f7}
+nav [aria-current]{background:var(--pale);color:#056749}
+nav svg{stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;width:19px}
+#target{width:auto;max-width:180px;margin:0;font-size:14px;font-weight:650;padding:10px;background:#f7fafc}
+#offline{text-align:center;padding:10px;background:#fff4d9;color:#825108}
+.readonly{opacity:.65}
+.pageTitle,#market .pageTitle{margin:32px 0 22px}
+h1{font-size:30px;letter-spacing:-.8px}
+h2,#current{font-size:18px;letter-spacing:-.2px}
+small,.row small,.entry small{font-size:13px;color:var(--muted)}
+a{color:var(--accent)}
+#online{display:flex;align-items:center;font-size:13px;color:#54677b}
+#online:before{width:8px;height:8px;margin-right:9px}
+#online.ok:before{background:#10b981;box-shadow:0 0 0 4px #d5f6ea}
+.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;padding-bottom:22px}
+article,.queue,.panel,form,.entry{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.stage{color:#dce8f4;background:radial-gradient(ellipse at top,#354e61aa,transparent 80%),radial-gradient(#ffffff16 .9px,transparent 1px) 0 0/12px 12px,#101e2d}
+.stage .bar{font-size:13px;padding:18px 24px 0;font-weight:600}
+#matrixLabel{font:12px ui-monospace,monospace;letter-spacing:1px;color:#b7ccdd}
+.mint{padding:7% 9% 10%;background:none}
+.device{border-radius:20px;box-shadow:inset 0 2px 2px #545960,0 18px 24px -12px #02070c,0 4px 1px #040a10}
+article .bar{padding:20px 24px}
+article small{margin:0 0 4px}
+#keys{padding:0 24px 22px}
+#keys button{background:#f6f8fb;color:#42566b;border-color:var(--line);font-weight:550}
+button,input,select,textarea{border-color:#d3dde5;border-radius:9px;font-size:14px;padding:10px 14px}
+button{transition:background .15s,transform .12s;touch-action:manipulation}
+button:active:not(:disabled){transform:scale(.98)}
+:focus-visible{outline:3px solid #24a985;outline-offset:2px}
+button:disabled{opacity:.55}
+.dark,#show{color:#fff;background:var(--accent);border-color:var(--accent)}
+.queue,.panel{padding:21px 24px}
+#summary{margin:0 0 14px}
+#list{max-height:450px;overflow:auto}
+.row,.row.active{border:0;border-radius:0;padding:14px 0;margin:0;gap:13px;border-top:1px solid #ebeff3}
+.row:last-child{padding-bottom:0}
+.row .choose{font-size:15px;background:none}
+.row.active .choose{color:var(--accent)}
+.row .toggle{width:38px;background:#a6b3bf}
+.toggle[aria-checked=true]{background:#0a9972}
+.toggle:before{width:16px;height:16px}
+.remove{color:#748599;font-weight:400;font-size:21px}
+.remove:hover{color:#ae3324}
+.icon{width:44px;height:44px;border-radius:13px}
+.icon canvas{width:27px;height:27px}
+.panel .bar{margin-bottom:12px}
+.panel a,.back{font-size:14px}
+.event{display:grid;grid-template-columns:145px 80px 1fr auto;gap:16px;align-items:center;border-top:1px solid #ebeff3;padding:13px 0;font-size:14px}
+.event:last-child{padding-bottom:0}
+.event time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+.module{color:#435568;font-weight:600}
+.good,.bad{font-size:12px;font-weight:600;padding:3px 10px;border-radius:6px}
+.good{background:var(--pale);color:#086648}
+.bad{color:#b43c20;background:#fff0ea}
+.tabs [aria-pressed=true]{background:var(--pale);color:#056749}
+.tabs,.tabs button+button{border-color:var(--line)}
+.tools{gap:14px}
+.tools input{padding:12px 14px}
+#level{max-width:190px}
+#catalog{background:transparent;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:18px;padding:0}
+.entry,.entry+.entry{display:grid;grid-template-columns:auto 1fr;padding:22px;gap:14px;border:1px solid var(--line)}
+.entry h2{font-size:17px}
+.entry .actions,.entry .description{grid-column:1/-1;margin:0}
+.entry .description{color:#54677b;line-height:1.65}
+.entry .actions{border-top:1px solid #edf1f6;padding-top:15px;gap:8px}
+.entry .actions button{min-width:72px}
+.entry .actions .uninstall{margin-left:auto}
+.entry .actions button:first-child:not(.dark){background:var(--pale);color:#076344;border-color:transparent}
+#health{margin:0 24px 22px;display:grid;grid-template-columns:1fr auto;gap:16px;color:var(--muted)}
+dd{color:var(--ink);font-weight:600;text-align:right}
+#physical{padding:18px 24px}
+label{font-size:14px}
+dialog{width:min(570px,96vw);max-height:92dvh;box-shadow:0 20px 80px #05182740}
+dialog::backdrop{background:#0a1b305c}
+dialog form{border:0}
+#haBrowse{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f7fafb}
+#haBrowse .haHead:first-child{margin-top:0}
+#haBrowse .haHead label{display:flex;align-items:center;margin:0;gap:9px}
+#haColor{width:45px;margin:0;padding:2px;height:30px}
+#iconGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#iconGrid [aria-pressed=true]{background:var(--pale);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+@media(max-width:980px){
+nav a{padding:10px 8px;font-size:14px}nav svg{display:none}
+.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.queue,.panel{padding:16px}.row{gap:6px}
+#keys button{padding:8px 5px;font-size:13px}
+}
+@media(max-width:800px){
+header div{height:auto;flex-wrap:wrap;gap:10px;padding:14px 16px 10px}
+nav{order:3;width:100%;gap:2px}
+nav a{flex:1;justify-content:center;font-size:14px;padding:9px 0;white-space:nowrap}
+strong{font-size:18px;gap:6px}#logo{width:26px}
+#target{font-size:13px;max-width:42%;padding:8px 5px}
+.grid{grid-template-columns:minmax(0,1fr);gap:16px;padding-bottom:16px}
+.pageTitle,#market .pageTitle{margin:22px 0 16px}
+h1{font-size:24px}
+#summary{margin:5px 0 12px}
+#list{max-height:none}
+article .bar,.stage .bar{padding:16px}
+.stage .bar{padding-bottom:0}
+#keys{padding:0 14px 16px}
+.event{grid-template-columns:1fr auto auto;gap:5px 10px;font-size:13px}
+.message{grid-row:2;grid-column:1/-1}
+.entry{padding:16px}
+.tools{gap:10px}#level{max-width:none}
+input,textarea,select{font-size:16px}
+#haBrowse{padding:10px}#iconGrid button{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}

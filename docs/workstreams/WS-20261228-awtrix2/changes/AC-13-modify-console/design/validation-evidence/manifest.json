@@ -1,0 +1,15 @@
+{
+  "ticket":"PER-769",
+  "baseCommit":"09a81dd",
+  "journey":"AC-UI-12",
+  "version":1,
+  "profile":"desktop-standard",
+  "viewports":[[1487,1058],[390,844]],
+  "tests":"20261228-160715",
+  "directory":"20261228-160315",
+  "browserRun":"20261228-160829",
+  "screenshots":["dashboard.png","market.png","assistant.png","logs.png","settings.png","mobile-dashboard.png","mobile-market.png","mobile-logs.png","mobile-settings.png"],
+  "steps":{"dashboard":"pass","offlinePreview":"pass","market":"pass","deviceRecommendation":"pass","iconOverride":"pass","saveReload":"pass","settings":"pass","filterLogs":"pass","mobile":"pass"},
+  "failures":["20261228-160605 omitted browser startup. Fixed runner and required screenshots before acceptance."],
+  "deviations":["Private data replaced with fixtures for browser screenshots"]
+}
