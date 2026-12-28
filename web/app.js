@@ -21,6 +21,7 @@ let lastText='',width=0,pixels,color,offset=0
 let offline=false
 function chooseModel(isOffline){
   offline=isOffline
+  hardwareUI()
   $('model2').setAttribute('aria-pressed',String(!offline))
   $('model3').setAttribute('aria-pressed',String(offline))
   lastText=''
@@ -103,6 +104,7 @@ async function refresh(){
   if(next.status.sent!==state?.status.sent)chosen=next.status.last
   const changed=JSON.stringify([state?.installed,state?.cards])!==JSON.stringify([next.installed,next.cards])
   state=next
+  hardwareUI()
   if($('editor').open)drawQuotes()
   if(changed) window.dispatchEvent(new Event('registrychange'))
   $('online').textContent='AWTRIX 2 '+(state.status.online?'在线':'离线')
@@ -203,6 +205,8 @@ for(const id of ['symbols','palette','upColor','downColor'])$(id).oninput=drawQu
 function choices(){
   const type=$('plugin').value
   $('entityRow').hidden=!isHA(type);$('pathRow').hidden=!isHA(type);$('custom').hidden=type==='weather'||type==='stocks'
+  $('middle').options[1].disabled=type!=='stocks'
+  if(type!=='stocks')$('middle').value='repeat'
   $('stockFields').hidden=type!=='stocks'
   $('symbols').required=type==='stocks'
   $('textNote').hidden=type==='stocks'
@@ -228,6 +232,11 @@ function edit(card,initial){
   $('plugin').replaceChildren(...installed.map(p=>new Option(p.name,p.id)))
   $('plugin').disabled=Boolean(card)
   editing=card
+  $('effects').open=false
+  $('middle').value=card?.middle||'repeat'
+  $('soundWhen').value=card?.soundWhen||'manual'
+  $('audioNote').textContent=''
+  populateSounds(card?.sound||0)
   $('title').textContent=card?'编辑插件':'添加插件'
   $('warning').textContent=''
   $('plugin').value=card?.plugin||initial||installed[0].id
@@ -263,6 +272,9 @@ $('card').onsubmit=async e=>{
   e.preventDefault()
   const plugin=$('plugin').value
   const card={id:editing?.id||crypto.randomUUID(),plugin,name:$('name').value,enabled:editing?.enabled??true}
+  card.middle=$('middle').value
+  card.sound=Number($('sound').value)
+  card.soundWhen=$('soundWhen').value
   if(isHA(plugin))card.entity=$('entity').value
   if(plugin==='stocks'){
     card.symbols=tickers()
@@ -288,3 +300,84 @@ async function poll(){
   setTimeout(poll,5000)
 }
 window.addEventListener("DOMContentLoaded",poll)
+
+function hardwareUI(){
+  if(!state)return
+  $('keys').hidden=$('physical').hidden=offline
+  $('playTrack').disabled=offline
+  const last=state.cards.find(c=>c.id===state.status.last)
+  document.querySelector('[data-key=middle]').textContent=last?.middle==='next'?'中键 · 下一只':'中键 · 重播'
+  const status={listening:'已订阅',connecting:'连接中',retry:'等待重连',off:'未启用'}
+  $('keyStatus').textContent=state.buttons?(status[state.status.buttons]||'连接中'):'未启用'
+  $('bind').textContent=state.buttons?'关闭实体按键':'启用实体按键'
+  $('buttonPort').disabled=state.buttons
+  if(state.buttons||!$('physical').open)$('buttonPort').value=state.buttonPort
+  if(state.status.lastKey){
+    $('keyNote').textContent='最近操作 · '+({left:'左键',middle:'中键',right:'右键'})[state.status.lastKey]+' '+new Date(state.status.keyTime*1000).toLocaleTimeString()
+  }
+}
+$('bind').onclick=async()=>{
+  if(offline)return
+  try{
+    await api('buttons',{enabled:!state.buttons,port:Number($('buttonPort').value)})
+    await refresh()
+  }catch(e){$('keyNote').textContent=e.message}
+}
+$('keys').onclick=async e=>{
+  if(offline||!e.target.dataset.key)return
+  try{
+    await api('key',{key:e.target.dataset.key})
+    await refresh()
+  }catch(err){fail(err)}
+}
+const player=new Audio()
+function populateSounds(id){
+  $('sound').replaceChildren(new Option('静音','0'),...state.sounds.map(s=>new Option(String(s.id).padStart(4,'0')+' · '+s.name,s.id)))
+  $('sound').value=String(id)
+  $('sound').onchange()
+}
+$('sound').onchange=()=>{
+  player.pause()
+  $('trackTools').hidden=!Number($('sound').value)
+  $('removeTrack').hidden=Number($('sound').value)<104
+  $('audioNote').textContent=''
+}
+$('editor').addEventListener('close',()=>player.pause())
+$('addTrack').onclick=()=>$('trackFile').click()
+$('trackFile').onchange=async e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>256*1024)throw Error('文件超过 256 KB')
+    const mp3=await new Promise((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.onload=()=>resolve(reader.result.split(',')[1])
+      reader.onerror=()=>reject(Error('读取失败'))
+      reader.readAsDataURL(file)
+    })
+    const result=await api('upload',{mp3})
+    await refresh()
+    populateSounds(result.id)
+    $('audioNote').textContent='已保存到本地。下载音效包并复制到卡后，设备才能播放。'
+  }catch(err){$('audioNote').textContent=err.message}
+}
+$('hear').onclick=async()=>{
+  player.src='/sounds/'+$('sound').value.padStart(4,'0')+'.mp3'
+  try{await player.play()}catch(e){$('audioNote').textContent='本机无法播放此文件'}
+}
+$('playTrack').onclick=async()=>{
+  if(offline)return
+  try{
+    await api('playSound',{id:Number($('sound').value)})
+    $('audioNote').textContent='已请求设备播放，请确认卡上有对应文件。'
+  }catch(e){$('audioNote').textContent=e.message}
+}
+$('removeTrack').onclick=async()=>{
+  if(!confirm('移除这份本地音效？设备存储卡不受影响。'))return
+  try{
+    await api('removeSound',{id:Number($('sound').value)})
+    await refresh()
+    populateSounds(0)
+  }catch(e){$('audioNote').textContent=e.message}
+}

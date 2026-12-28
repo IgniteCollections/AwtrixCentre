@@ -100,3 +100,14 @@ a:hover{text-decoration:underline}
 #colors label{flex:1}
 #colors input{height:40px;padding:3px;cursor:pointer}
 .swatch{display:inline-block;vertical-align:middle;width:12px;height:12px;border:1px solid #767676;border-radius:50%;margin-right:5px}
+#keys,.soundActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#keys{padding:0 18px 14px}
+#keys button,.soundActions button,#bind{padding:8px 10px;font-size:14px;border-color:#c6cec8}
+#keys button{flex:1;background:#f6f8f6}
+#physical,#effects{padding:14px 18px;border-top:1px solid #e3e7e3}
+#effects{padding:14px 0 0;margin-top:18px}
+summary{font-weight:600;cursor:pointer}
+#keyStatus{float:right;color:#42614a;font-weight:400;font-size:14px}
+#bind,.soundActions{margin-top:12px}
+.soundActions a{font-size:14px;margin-left:auto}
+@media(max-width:420px){#keys{padding:0 10px 12px;gap:5px}#keys button{font-size:13px;padding:8px 5px}}
