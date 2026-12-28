@@ -21,8 +21,9 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import coins, discovery, entity, controls, registry, sounds, stocks, ticker, weather
+from marketplace import coins, discovery, journal, entity, controls, registry, sounds, stocks, ticker, weather
 
+LOG = journal.Journal()
 NAV = threading.Lock()
 PENDING = {}
 PUSHED = {}
@@ -40,9 +41,7 @@ HTTP_SOURCES = json.loads(os.getenv('AC_HTTP_SOURCES','{}'))
 def installed(cfg):
     # Legacy installations have no registry. An empty registry is intentional.
     items=cfg.get('installed',PLUGINS)
-    if coins.ID in items:
-        return {**items,coins.ID:PLUGINS[coins.ID]}
-    return items
+    return {**items, **{k:PLUGINS[k] for k in (coins.ID,'ha-entity') if k in items}}
 
 
 def catalog(cfg):
@@ -142,6 +141,7 @@ def basic(cfg, field):
                 return result
         except (OSError,ValueError):
             pass
+    LOG.record('matrix' if field=='matrixInfo' else 'power',True)
     raise ValueError('Host 状态读取失败 · '+field)
 
 
@@ -336,6 +336,7 @@ def send(cfg,card,result,manual=False,pushed=False):
                 RESULTS[card['id']]=result
         else:
             notify(cfg,outgoing)
+        LOG.record('push' if pushed else 'show' if manual else 'cycle')
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
 
 
@@ -393,6 +394,7 @@ def refresh_market(kind):
         try:
             item=provider.fetch(key,request)
         except Exception as exc:
+            LOG.record('data',True)
             item={'error':str(exc) if type(exc) is ValueError else '行情源暂不可用'}
         now=time.time()
         until=now+plugin['maxAgeSeconds']
@@ -438,6 +440,7 @@ def navigate(cfg,key):
     if not card:
         raise ValueError('没有可用的轮播项目')
     activate(cfg,card,replay=key=='middle')
+    LOG.record('key')
     STATUS.update(lastKey=key,keyTime=int(time.time()))
 
 
@@ -512,12 +515,14 @@ def listen_ha():
             with http.build_opener(http.ProxyHandler({}),NoRedirect).open(req,timeout=65) as response:
                 if response.headers.get_content_type()!='text/event-stream':
                     raise ValueError('事件流不可用')
+                LOG.record('stream')
                 STATUS['events']='live'
                 for event in entity.stream(response,lambda:cfg is CONFIG):
                     if cfg is not CONFIG:
                         break
                     receive_event(cfg,cards,event)
         except Exception as exc:
+            LOG.record('stream',True)
             STATUS['events']='denied' if getattr(exc,'code',0) in (401,403) else 'retry'
         if cfg is CONFIG:
             if STATUS['events']=='live':
@@ -545,6 +550,7 @@ def deliver_event():
                     RESULTS[key]=result
                     STATUS.update(pushTime=int(time.time()),pushCard=key,pushError='')
     except Exception:
+        LOG.record('push',True)
         STATUS['pushError']='推送未完成，请检查实体和屏幕状态'
 
 
@@ -569,6 +575,7 @@ def cycle():
             try:
                 result=render(cfg,card,cache)
             except Exception as exc:
+                LOG.record('data',True)
                 result={'error':str(exc) if type(exc) is ValueError else '读取失败，请检查数据源或属性',
                         'next':time.time()+60}
             with LOCK:
@@ -602,6 +609,7 @@ def cycle():
                         if time.monotonic()>=HOLD_UNTIL:
                             send(cfg,card,result)
                 except Exception as exc:
+                    LOG.record('cycle',True)
                     STATUS['error']=str(exc) if type(exc) is ValueError else 'Host 未确认 · '+type(exc).__name__
                 break
         deadline=time.monotonic()+cfg['interval']
@@ -638,7 +646,23 @@ def fields(obj, base=''):
         yield base
 
 
+LOGGED_ACTIONS = ('connect','cards','install','uninstall','refresh','buttons','upload')
+
+
 def api(action,data):
+    if action=='logs':
+        return dict(rows=LOG.recent(), persistent=LOG.path is not None)
+    try:
+        result=handle_action(action,data)
+    except Exception:
+        LOG.record(action if action in LOGGED_ACTIONS+('show','key','fields') else 'request',True)
+        raise
+    if action in LOGGED_ACTIONS:
+        LOG.record(action)
+    return result
+
+
+def handle_action(action,data):
     cfg=CONFIG
     if action in ('install','uninstall','market','refresh'):
         return market(cfg, action, data)
@@ -655,7 +679,7 @@ def api(action,data):
                     results[key]=market_result(cfg,card,replay=True)
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
-            return dict(icons=entity.PREVIEW,buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
+            return dict(recent=LOG.recent(3),icons=entity.PREVIEW,buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
                         sounds=sounds.catalog(DATA),coinQuotes={k:COINS.get(k,{}) for k in watchlist(cfg,coins.ID)},
                         quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
@@ -679,6 +703,7 @@ def api(action,data):
                                       {'template':query},token=token(cfg)))
             return dict(rows=rows, grouped=True)
         except (OSError,ValueError,TypeError):
+            LOG.record('directory',True)
             return dict(rows=api('entities',{}), grouped=False)
     elif action=='entities':
         return [{'id':s['entity_id'],'name':s['attributes'].get('friendly_name','')}
@@ -795,6 +820,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=='__main__':
     os.umask(0o077)
     DATA.mkdir(exist_ok=True)
+    LOG=journal.Journal(DATA/'activity.jsonl')
+    LOG.record('start')
     CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
         host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)

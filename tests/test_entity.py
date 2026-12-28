@@ -126,3 +126,34 @@ class Discovery(unittest.TestCase):
             styles=c.api('fields',dict(entity='climate.a',suggest=True))['styles']
         self.assertEqual(styles['/current_temperature'],dict(unit='F',icon='temperature',decimals=1))
         self.assertEqual(styles['']['unit'],'')
+
+
+class SmartDevice(unittest.TestCase):
+    def test_primary_before_diagnostics(self):
+        rank=c.discovery.priority
+        self.assertLess(rank('light.lamp',None,True),rank('sensor.power','power',True))
+        self.assertLess(rank('sensor.t','temperature',True),rank('sensor.b','battery',True))
+        self.assertLess(rank('sensor.h','humidity',True),rank('light.lamp',None,False))
+        self.assertEqual(c.discovery.suggest(dict(entity_id='sensor.kitchen_humidity'))['icon'],'humidity')
+        self.assertEqual(c.discovery.suggest(dict(entity_id='lock.front'))['icon'],'lock')
+
+    def test_old_registry(self):
+        old=dict(c.PLUGINS['ha-entity'],name='Old')
+        self.assertEqual(c.installed({'installed':{'ha-entity':old}})['ha-entity']['name'],'HomeAssistant助手')
+        self.assertNotIn('ha-entity',c.installed({'installed':{}}))
+
+    def test_private_log(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'events.jsonl'
+            log=c.journal.Journal(path)
+            with patch.object(c,'LOG',log):
+                with self.assertRaises(Exception):
+                    c.api('fields',{'entity':'PRIVATE INPUT'})
+                self.assertTrue(c.api('logs',{})['rows'][0]['error'])
+            for _ in range(700):
+                log.record('cycle')
+            self.assertEqual(len(c.journal.Journal(path).recent()),200)
+            self.assertLess(path.stat().st_size,17000)
+            self.assertNotIn('PRIVATE',path.read_text())
