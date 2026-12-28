@@ -241,47 +241,122 @@ input,textarea,select{font-size:16px}
 #batteryPanel>label{margin:0}
 #iconGrid[inert] button[aria-pressed=false]{display:none}
 
-/* Watchlist editor */
-#watch{margin-top:18px;padding:15px;border:1px solid #cce5dd;border-radius:14px;background:#f3faf8}
-.watchHead,.addLine,.watchNote,.quoteTools,.quoteName,.quoteValue,#fastSymbols{display:flex;align-items:center;gap:8px}
+/* Multi-quote editor */
+#editor{caret-color:var(--accent);scrollbar-color:#b1c3c1 #f3f7f7}
+#editor ::selection{color:#102f27;background:#acebd6}
+#editor.marketEditor{width:min(1140px,96vw);max-height:94dvh}
+.marketEditor #card{padding:0}
+.marketEditor #card>.bar,.marketEditor #editIdentity,.marketEditor #effects,.marketEditor .editorFoot{padding:16px 24px}
+.marketEditor #card>.bar{border-bottom:1px solid var(--line)}
+.marketEditor #title{font-size:21px}
+.marketEditor #editIdentity{display:flex;gap:16px;padding-top:4px}
+.marketEditor #editIdentity label{flex:1}
+.marketEditor #editIdentity label:has(#plugin:disabled){display:none}
+.marketEditor #editIdentity label:has(#plugin:disabled)+label{display:flex;gap:14px;align-items:center;white-space:nowrap}
+.marketEditor #editIdentity label:has(#plugin:disabled)+label input{margin:0;max-width:330px}
+.marketEditor #effects{margin:0}
+.marketEditor .editorFoot{display:flex;justify-content:flex-end;align-items:center;gap:14px;position:sticky;bottom:0;z-index:2;background:white;border-top:1px solid var(--line)}
+.marketEditor .wide{width:auto;margin:0;padding:11px 26px}
+#stockFields{display:grid;grid-template-columns:minmax(0,1fr) 354px;border-top:1px solid var(--line)}
+.watchColumn,.inspector{padding:21px 24px}
+.inspector{background:#f4f8f8;border-left:1px solid var(--line)}
+#stockFields h3{font-size:17px;margin:0}
+.watchHead,.addLine,.watchNote,.quoteTools,.itemColors,#fieldModes,#fastSymbols,.iconSearch,.iconReview{display:flex;align-items:center;gap:8px}
 .watchHead,.watchNote{justify-content:space-between}
-.watchHead label,#watch input,#venue,#watch small,.quote small{margin:0}
-.addLine{margin:10px 0 7px}
-.addLine #venue{width:108px;flex-shrink:0;padding-left:9px}
-#symbols{flex:1;font:15px ui-monospace,monospace}
-#watch small,.watchNote,#symbolCount{font-size:12px;line-height:1.55}
+#watch{padding:12px 0 16px}
+#watch label{font-size:13px;margin:0}
+.addLine{margin:6px 0}
+.addLine #venue{width:110px;flex-shrink:0}
+#watch input,#venue,#watch small,.quoteName small{margin:0}
+#symbols{flex:1}
+#watch small,.watchNote,#symbolCount,#previewKind,#quoteSource,.position,.emptyWatch,.modeText,.pending{font-size:12px;line-height:1.55;color:#526678}
 #fastSymbols{flex-wrap:wrap;margin-top:11px;gap:6px}
-#fastSymbols button{font-size:12px;padding:6px 9px;border-color:#cfe1df;color:#086648}
-#fastSymbols button:disabled{opacity:1;background:#deefe9;color:#48685d;border-color:transparent}
-#stopEdit,#undoSymbol{padding:3px 0;border:0;background:none;color:var(--accent);font-size:13px}
+#fastSymbols button{font-size:12px;padding:6px 9px;color:#09604c}
+#fastSymbols button:disabled{opacity:1;background:#e6f4ef;color:#316953;border-color:transparent}
+#stopEdit,#undoSymbol,#resetStyle,#removeIcon{padding:4px 0;border:0;background:none;color:var(--accent);font-size:13px}
 .watchNote{color:#066448;overflow-wrap:anywhere}
-.watchNote:not(:has(#symbolNotice:empty)){margin-top:9px}
-.problem{color:#ac3717}
-#watch+.watchHead{margin:18px 0 8px}
-#symbolCount,.position,.emptyWatch{color:var(--muted);font-variant-numeric:tabular-nums}
-#quotes{padding:0;max-height:min(37vh,340px);overflow:auto;list-style:none;margin:0;border:1px solid var(--line);border-radius:12px}
-.quote{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 9px;align-items:center;padding:11px 13px;font-variant-numeric:tabular-nums}
-.quote+.quote{border-top:1px solid var(--line)}
-.quote.editing{background:var(--pale)}
-.position{font:13px ui-monospace,monospace}
-.quoteName{flex-wrap:wrap;gap:5px}
-.venueTag{font-size:11px;background:#edf2f7;border-radius:5px;padding:2px 6px;color:#475c71}
-.quoteValue{grid-column:2/-1;flex-wrap:wrap;gap:2px 10px;font-size:13px}
-.quoteValue small{flex-basis:100%;font-size:12px;overflow-wrap:anywhere}
-.quoteTools{gap:4px}
-.quoteTools button{padding:4px 8px;min-width:33px;min-height:33px;font-size:13px;border:1px solid var(--line);color:#466076}
-.quoteTools [data-action=上移],.quoteTools [data-action=下移],.quoteTools [data-action=删除]{font-size:17px;line-height:1}
-.quoteTools [data-action=删除]{color:#ac3717;border-color:transparent}
-.quoteTools button:disabled{opacity:.35}
-.emptyWatch{font-size:13px;text-align:center;padding:20px 10px}
-@media(max-width:510px){
+.watchNote:not(:has(#symbolNotice:empty)){margin-top:8px}
+.problem,#removeIcon{color:#a33522}
+#quotes{padding:0;max-height:41vh;overflow:auto;margin:0;list-style:none;scrollbar-width:thin}
+.quote,.quoteColumns{--cols:30px minmax(86px,1.12fr) minmax(82px,1.2fr) minmax(76px,1fr) 66px;display:grid;grid-template-columns:minmax(0,1fr) 134px;align-items:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.quoteColumns{grid-template-columns:var(--cols) 134px;padding:10px 0;color:#4f6271;font-size:12px;background:#f4f7fa;border-top:1px solid var(--line)}
+.quoteColumns span:first-child,.position,.quoteColumns span:nth-child(n+5),.modeText{text-align:center}
+.quoteColumns span:nth-child(3),.quoteColumns span:nth-child(4),.price,.delta{text-align:right}
+.pickQuote{display:grid;align-items:center;grid-template-columns:var(--cols);background:none;border:0;border-radius:0;text-align:left;min-height:56px;padding:7px 0;white-space:normal;font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pickQuote:focus-visible{outline-offset:-3px}
+.quote.selected{background:#e4f5ef}
+.quote.selected .quoteName{color:#00674d}
+.quote:hover:not(.selected){background:#f6f9fb}
+.quoteName small{font-size:11px}
+.quoteTools{justify-content:center;gap:0}
+.quoteTools button{background:transparent;color:#40576a;display:grid;place-items:center;border:0;padding:8px}
+.quoteTools button:hover:enabled{background:#dce9ec}
+.quoteTools svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.quoteTools button:disabled{opacity:.3}
+.emptyWatch{padding:32px 8px;text-align:center}
+#watchMatrix{background:#0f181e;border-radius:10px;padding:10px;width:100%;display:block;margin:14px 0 8px}
+#quoteSource{min-height:38px;margin:0;overflow-wrap:anywhere}
+#individual,#groupStyle{margin-top:17px;border-top:1px solid #d8e3e4;padding-top:14px}
+#fieldModes{gap:0;margin-top:10px}
+#fieldModes button{font-size:13px;padding:10px 4px;flex:1;border-radius:0;border-right:none}
+#fieldModes button:first-child{border-radius:8px 0 0 8px;flex:1.6}
+#fieldModes button:last-child{border-radius:0 8px 8px 0;border-right:1px solid #cbd8da}
+#fieldModes [aria-pressed=true]{background:#126b56;color:white}
+.itemColors label{flex:1}
+.itemColors label:first-child{max-width:88px}
+.itemColors input,.itemColors select{height:40px;padding:5px}
+#groupStyle summary{font-size:14px}
+@media(max-width:1060px){
+  #stockFields{grid-template-columns:minmax(0,1fr) 314px}
+  .watchColumn,.inspector{padding:16px}
+  .quote,.quoteColumns{--cols:26px minmax(72px,1fr) minmax(70px,1fr) 74px 54px}
+}
+@media(max-width:850px){
+  #stockFields{display:block}
+  .inspector{border:0;border-top:1px solid var(--line)}
+  #watchMatrix{max-width:410px}
+  .marketEditor #card>.bar,.marketEditor #editIdentity,.marketEditor #effects,.marketEditor .editorFoot{padding:12px 16px}
+  .marketEditor .wide{width:100%}
+  .marketEditor .editorFoot{flex-wrap:wrap}
+  #fieldModes button{min-height:44px}
+}
+@media(max-width:590px){
+  .quote,.quoteColumns{--cols:23px minmax(65px,1fr) minmax(68px,1fr) 72px 48px}
+  .quote{grid-template-columns:1fr}
+  .quoteColumns{grid-template-columns:var(--cols)}
+  .quoteColumns span:last-child,.quote:not(.selected) .quoteTools{display:none}
+  .quoteTools{justify-content:flex-end;gap:6px}
+  .quoteTools button{min-width:44px;min-height:40px}
+  .pickQuote{font-size:13px;min-height:51px}
   .addLine{flex-wrap:wrap}
   .addLine #venue{width:100%}
-  #symbols{font-size:16px;padding:11px 8px}
-  #watch{padding:12px}
-  .quote{grid-template-columns:18px minmax(0,1fr);padding:10px;gap:6px}
-  .quoteTools{grid-column:2;grid-row:3;gap:8px}
-  .quoteTools button{min-width:40px;min-height:38px}
-  .quoteTools [data-action=删除]{margin-left:auto}
-  #quotes{max-height:42vh}
+  #symbols{padding:10px 7px;font-size:16px}
+  #quotes{max-height:43vh}
 }
+#batteryPanel{margin-top:16px;padding:14px;background:#eef8f5;border:1px solid #c6e4da;border-radius:12px}
+#batteryPanel>label{margin:0}
+#iconGrid[inert] button[aria-pressed=false]{display:none}
+.iconSearch{margin:10px 0}
+.iconSearch input{margin:0;flex:1}
+#iconGrid{max-height:235px;overflow:auto;padding:3px}
+#iconGrid button{overflow:hidden;padding:5px 2px;white-space:normal;overflow-wrap:anywhere}
+#iconGrid button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#iconImport{padding:12px;background:white;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#dropIcons{padding:14px 8px;border:1px dashed #7c958f;text-align:center;border-radius:8px;color:#08644b;cursor:pointer;margin:0}
+#dropIcons input{font-size:13px;border:none;padding:6px 0 0}
+#dropIcons.over{background:var(--pale)}
+#pendingIcons{max-height:245px;overflow:auto}
+.iconReview{padding:8px 0;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.iconReview canvas{background:#121e25;width:64px;border-radius:6px;image-rendering:pixelated}
+.iconReview input{flex:1;margin:0;min-width:90px}
+.iconReview small{margin:0;width:100%}
+.iconReview button{font-size:13px;padding:7px}
+#storeIcons{margin-top:12px}
+#iconStatus{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:350px){
+  .quote,.quoteColumns{--cols:20px minmax(54px,1fr) minmax(56px,1fr) 60px 41px}
+  .watchColumn,.inspector{padding:12px}
+  .pickQuote,.quoteColumns,.modeText{font-size:12px}
+}
+#dropIcons:focus-within{outline:2px solid var(--accent)}
+#dropIcons input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}

@@ -41,7 +41,7 @@ function previewRGB(v){
 }
 let bitmapTimer
 function bitmapPreview(result){
-  const key=JSON.stringify([result.text,result.color,result.icon,result.amount,result.palette,result.upColor,result.downColor])
+  const key=JSON.stringify([result.text,result.color,result.icon,result.amount,result.palette,result.upColor,result.downColor,result.displayMode,result.priceColor])
   if(lastText===key)return
   clearTimeout(bitmapTimer)
   lastText=key
@@ -182,17 +182,17 @@ $('show').onclick=async()=>{
   catch(e){fail(e)}finally{$('show').disabled=offline}
 }
 function isMarket(id){return id==='stocks'||id==='btc-usd'}
-function paintChange(el,quote){
+function paintChange(el,quote,override){
   const up=quote.change.startsWith('+')
   if(!up&&!quote.change.startsWith('-'))return
-  const mode=$('palette').value
+  const mode=override||$('palette').value
   if(mode==='custom'){
     const swatch=node('i','swatch','')
     swatch.style.backgroundColor=$(up?'upColor':'downColor').value
     el.prepend(swatch)
   }else{
     const redUp=mode==='red-up'||(mode==='market'&&quote.currency==='CNY')
-    el.className=up===redUp?'loss':'gain'
+    el.classList.add(up===redUp?'loss':'gain')
   }
 }
 function choices(){
@@ -201,6 +201,9 @@ function choices(){
   $('haBrowse').hidden=$('haFormat').hidden=$('haFields').hidden=type!=='ha-entity'
   ruleUI();actionUI()
   const coins=type==='btc-usd'
+  $('editor').classList.toggle('marketEditor',isMarket(type))
+  $('title').textContent=isMarket(type)?state.installed[type].name:(editing?'编辑插件':'添加插件')
+  $('changeTitle').textContent=coins?'24h 涨跌':'涨跌幅'
   $('stockFields').hidden=!isMarket(type)
   $('stockTime').hidden=coins
   if(isMarket(type))watchEntry()
@@ -263,11 +266,12 @@ function edit(card,initial){
   $('push').value=card?.push||'off'
   $('trigger').value=card?.trigger||''
   $('cooldown').value=card?.cooldown??60
+  clearImports()
   drawIcons(card?.icon||'auto')
   $('palette').value=card?.palette||($('plugin').value==='btc-usd'?'green-up':'market')
   $('upColor').value=card?.upColor||'#20ff68'
   $('downColor').value=card?.downColor||'#ff4040'
-  resetWatch(card?.symbols)
+  resetWatch(card?.symbols,card)
   $('coinDecimals').value=card?.decimals??''
   $('template').value=card?.template||plugin.display.template
   $('decimals').value=(card&&'decimals' in card?card.decimals:plugin.display.decimals)??''
@@ -337,6 +341,10 @@ $('card').onsubmit=async e=>{
     if(plugin==='btc-usd')card.decimals=$('coinDecimals').value===''?null:Number($('coinDecimals').value)
     if(!await readyWatch()||!$('editor').open)return
     card.symbols=[...watch.items]
+    for(const [key,map] of [['displayBySymbol',watch.modes],['styleBySymbol',watch.styles]]){
+      const saved=Object.fromEntries(card.symbols.filter(k=>map[k]).map(k=>[k,map[k]]))
+      if(Object.keys(saved).length)card[key]=saved
+    }
     card.palette=$('palette').value
     if(card.palette==='custom'){
       card.upColor=$('upColor').value
@@ -453,11 +461,12 @@ function drawIcons(selected){
   const grid=$('iconGrid')
   grid.replaceChildren()
   grid.dataset.selected=selected
-  const titles={auto:'自动',fan:'风扇',lock:'门锁',media:'影音',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
+  const titles={auto:'自动',solar:'太阳能',plug:'插座',wifi:'无线网络',server:'服务器',camera:'摄像头',car:'汽车',snow:'制冷',fire:'火焰',washer:'洗衣机',plant:'植物',speaker:'音响',water:'漏水',...state.customNames,fan:'风扇',lock:'门锁',media:'影音',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
   for(const [key,title] of Object.entries(titles)){
-    const btn=node('button','',title)
+    const btn=node('button','','');btn.append(node('span','',title))
     btn.type='button'
     btn.dataset.icon=key
+    btn.title=title
     btn.setAttribute('aria-pressed',String(key===selected))
     const pixels=state.icons?.[key==='auto'?styles[$('path').value]?.icon:key]
     if(pixels){
@@ -473,11 +482,13 @@ function drawIcons(selected){
     }
     btn.onclick=()=>{
       grid.dataset.selected=key
+      filterIconGrid()
       batteryUI()
       for(const item of grid.children)item.setAttribute('aria-pressed',String(item===btn))
     }
     grid.append(btn)
   }
+  filterIconGrid()
 }
 function ruleUI(){
   const mode=$('push').value
@@ -651,6 +662,7 @@ function batteryUI(){
   $('socEntity').required=ha&&mode==='both'
   $('socEntity').disabled=!ha||!mode||mode==='capacity'
   $('iconGrid').inert=ha&&!!mode
+  $('iconTools').hidden=ha&&!!mode
   if(!ha)return
   for(const id of ['pathRow','haFormat','custom','textNote'])$(id).hidden=!!mode
   $('batteryHint').textContent=mode==='percent'?'百分比实体留空时使用下方主实体（%）。':

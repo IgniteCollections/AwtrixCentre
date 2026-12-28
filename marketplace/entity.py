@@ -6,6 +6,18 @@ from . import ticker, weather
 
 ICONS = {
     'temperature':weather.THERMOMETER,
+    'solar':('..Y....Y.','Y..YYYY..','...YYYY.Y','.IIIIIII.','.BBIBBIB.','IIIIIIII.','BBIBBIBB.','...WW....'),
+    'plug':('..W...W..','..W...W..','.YYYYYYY.','.YOOOYOY.','..YYYYY..','...YYY...','....W....','....WWWW.'),
+    'wifi':('..BBBBB..','.B.....B.','B..III..B','..I...I..','.I..B..I.','...B.B...','.........','....W....'),
+    'server':('.IIIIIII.','.B...BGB.','.BBBBBBB.','.........','.IIIIIII.','.B...BYB.','.BBBBBBB.','.........'),
+    'camera':('...WWW...','.WWWWWWW.','WWBBBBBWW','W.BIIIB.W','W.BIWIB.W','W.BIIIB.W','WWBBBBBWW','.........'),
+    'car':('..IIIII..','..B...B..','.B.....B.','BBBBBBBBB','BYYBBBYYB','BBBBBBBBB','.WW...WW.','.........'),
+    'snow':('....I....','.I..I..I.','..I.I.I..','IIIIWIIII','..I.I.I..','.I..I..I.','....I....','.........'),
+    'fire':('....R....','...RR....','..ROR.R..','..ROORR..','.ROOYORR.','.ROYMYOR.','..RYYYR..','...RRR...'),
+    'washer':('.WWWWWWW.','.WBBBWRW.','.WWWWWWW.','.WWBBBWW.','.WBIIBBW.','.WBBBIBW.','.WWBBBWW.','.WWWWWWW.'),
+    'plant':('....GGGG.','....GIGG.','GGG.GGG..','GIGGG....','.GGGG....','....G....','..OOOOO..','...OOO...'),
+    'speaker':('....W....','...WW..B.','.WWWW...B','.WWWW.B.B','.WWWW.B.B','.WWWW...B','...WW..B.','....W....'),
+    'water':('....I....','...IBB...','..IBBBB..','.IBBBBBB.','..BBBBB..','.........','BB..BB..B','..BB..BB.'),
     'fan':('...BB....','...BB....','....B.BB.','.BBBWBIB.','.BIBWBBB.','.BB.B....','....BB...','....BB...'),
     'lock':('...YYY...','..Y...Y..','..Y...Y..','.YYYYYYY.','.YYY.YYY.','.YYY.YYY.','.YYYYYYY.','.........'),
     'media':('.........','BBBBBBBBB','B..W....B','B..WWW..B','B..W....B','BBBBBBBBB','....B....','..BBBBB..'),
@@ -28,7 +40,7 @@ ACTIONS = ('toggle','turn_on','turn_off')
 RULES = ('off','change','equals','below','above','event')
 
 
-def validate(card):
+def validate(card, custom=None):
     mode=card.get('batteryMode')
     if mode is not None:
         if mode not in ('capacity','percent','both') or card.get('path'):
@@ -39,7 +51,7 @@ def validate(card):
         if mode=='both' and (not soc or soc==card['entity']):
             raise ValueError('请分别选择剩余容量和百分比实体')
     icon = card.get('icon','auto')
-    if icon not in ('auto','none',*ICONS):
+    if icon not in ('auto','none',*ICONS) and icon not in (custom or {}):
         raise ValueError('请选择图标')
     color = card.get('color','#43E38A')
     if not isinstance(color,str) or not re.fullmatch('#[0-9a-fA-F]{6}',color) or not ticker.rgb565(color):
@@ -92,6 +104,16 @@ def icon_name(card,state):
         return name
     domain=card['entity'].split('.')[0]
     kind=state.get('attributes',{}).get('device_class')
+    if domain=='camera':
+        return 'camera'
+    if kind in ('smoke','heat'):
+        return 'fire'
+    if kind=='moisture':
+        return 'water'
+    if kind=='signal_strength':
+        return 'wifi'
+    if kind=='outlet':
+        return 'plug'
     if kind in ICONS:
         return kind
     if kind in ('window','garage_door','opening'):
@@ -111,12 +133,11 @@ def icon_name(card,state):
     return 'home'
 
 
-def frames(name,text,color):
+def frames(name,text,color,pixels=None):
     ink=ticker.rgb565(color)
     base=[0]*256
-    for y,row in enumerate(ICONS[name]):
-        for x,ch in enumerate(row):
-            base[y*32+x]=weather.COLORS.get(ch,0)
+    for i,pixel in enumerate(PREVIEW[name] if pixels is None else pixels):
+        base[(i//9)*32+i%9]=pixel
     text=text.upper()
     # Keep numeric readings and their unit on a common seven-row baseline.
     if all(ch in weather.FONT or ch=='%' for ch in text) and len(text)<=6:
