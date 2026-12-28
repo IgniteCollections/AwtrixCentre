@@ -913,6 +913,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
         files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/icon-import.js':('icon-import.js','text/javascript'),'/watchlist.js':('watchlist.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
+        files.update({'/library.js':('library.js','text/javascript'),
+                      '/console.css':('console.css','text/css'),
+                      '/open-iconic.svg':('open-iconic.svg','text/plain'),
+                      '/open-iconic-LICENSE.txt':('open-iconic-LICENSE.txt','text/plain')})
         if self.path=='/sounds.zip':
             with LOCK:
                 return self.respond(200,sounds.archive(DATA),'application/zip')

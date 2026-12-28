@@ -1,0 +1,5 @@
+id: AC-UI-16
+version: 1
+profile: desktop-standard
+precondition: 隔离 Host 与 HA
+steps: [总览核对队列和连接, 进入图库, 空搜索恢复, 搜索电池, 预览试显, 导入后重开并核对已入库, HA 选用图库图标, 切换外观, 核对市场日志设置及移动布局]

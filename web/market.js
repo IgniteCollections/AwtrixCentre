@@ -96,13 +96,14 @@ async function loadMarket(){
 }
 function route(){
   const key=location.hash.slice(1)
-  const page=['market','logs','settings'].includes(key)?key:'dashboard'
+  const page=['market','icons','logs','settings'].includes(key)?key:'dashboard'
   for(const item of document.querySelectorAll('main'))item.hidden=item.id!==page
   for(const link of document.querySelectorAll('nav a')){
     if(link.hash==='#'+page)link.setAttribute('aria-current','page')
     else link.removeAttribute('aria-current')
   }
   document.title='AwtrixCentre · '+$(page).querySelector('h1').textContent
+  if(page==='icons')openLibrary()
   if(page==='market')task(loadMarket)
   if(page==='logs')loadLogs()
   window.scrollTo(0,0)
