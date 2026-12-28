@@ -757,6 +757,28 @@ def handle_action(action,data):
                     pass  # Keep the field selectable without guessing a unit.
             return dict(paths=paths, styles={p:discovery.suggest(state,p) for p in ['', *paths]})
         return paths
+    elif action=='symbols':
+        # Preview the same syntax as the scheduler, without fetching or storing quotes.
+        kind, items = data.get('plugin'), data.get('symbols')
+        selection = data.get('market','auto')
+        registry.require(kind in MARKETS and selection in ('auto','US','AU','CN'), '请选择行情市场')
+        registry.require(isinstance(items,list) and 0<len(items)<=256, '每次最多解析 256 个代码')
+        results=[]
+        for raw in items:
+            try:
+                registry.require(isinstance(raw,str) and len(raw)<=32, '代码过长')
+                if kind==coins.ID:
+                    symbol=coins.symbols([raw])[0]
+                else:
+                    if selection=='AU' and re.fullmatch('[a-zA-Z0-9]{2,6}',raw):
+                        raw='AU:'+raw
+                    symbol=stocks.normalize(raw)
+                    venue='AU' if symbol.endswith('.AX') else 'CN' if symbol.endswith(('.SH','.SZ','.BJ')) else 'US'
+                    registry.require(selection in ('auto',venue), '代码与所选市场不符')
+                results.append(symbol)
+            except ValueError:
+                results.append(None)
+        return results
     elif action=='cards':
         cards=[validate(c,cfg) for c in data['cards']]
         if len(cards)>40 or len({c['id'] for c in cards})!=len(cards):
@@ -817,7 +839,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') not in ('127.0.0.1:7082','localhost:7082'):
             return self.respond(403,{})
-        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
+        files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/watchlist.js':('watchlist.js','text/javascript'),'/market.js':('market.js','text/javascript'),'/style.css':('style.css','text/css')}
         if self.path=='/sounds.zip':
             with LOCK:
                 return self.respond(200,sounds.archive(DATA),'application/zip')

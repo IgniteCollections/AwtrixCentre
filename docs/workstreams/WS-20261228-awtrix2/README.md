@@ -31,3 +31,5 @@
 [AC-13 管理后台与 HomeAssistant助手](changes/AC-13-modify-console/brief.md) 分离设备预览、插件市场、日志、设置，支持设备主实体推荐和本地限量日志。
 
 [AC-14 电池滚动显示](changes/AC-14-modify-battery/brief.md) 在 HomeAssistant助手中支持剩余容量、百分比和双读数三种横滚模式。
+
+[AC-15 多代码自选管理](changes/AC-15-modify-watchlists/brief.md) 改用逐项添加、批量校验、调整顺序和单项编辑。

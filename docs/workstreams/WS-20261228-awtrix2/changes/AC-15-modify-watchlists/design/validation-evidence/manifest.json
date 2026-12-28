@@ -1,0 +1,15 @@
+{
+  "ticket":"PER-771",
+  "baseCommit":"7b9fc56",
+  "journey":"AC-UI-14",
+  "version":1,
+  "profile":"desktop-standard",
+  "viewports":[[1487,1058],[390,844]],
+  "testRun":"20261228-163400",
+  "browserRun":"20261228-163638",
+  "liveRun":"20261228-163659",
+  "screenshots":["stocks.png","stocks-mobile-list.png","stocks-mobile-entry.png","coins-mobile-list.png","coins-mobile-entry.png"],
+  "steps":{"markets":"pass","duplicates":"pass","invalid":"pass","move":"pass","remove":"pass","undo":"pass","reopen":"pass","paste":"pass","limit":"pass","cancel":"pass"},
+  "deviations":["Used fixtures for screenshots to preserve private watchlists."],
+  "failures":["Initial Python name collision fixed","Initial screenshots led to source fallback and scroll reset"]
+}
