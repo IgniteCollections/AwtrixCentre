@@ -9,3 +9,5 @@
 [AC-02 V0.1](changes/AC-02-implement-v01/change.md) 在原 Host 上用一次性通知验证了实际轮播。后续先读[运行说明](../../../README.md)与[插件契约](../../plugins.md)。不要将早期临时应用提案当成已部署的驱动。
 
 [AC-03 插件市场](changes/AC-03-implement-market/change.md) 支持安装、导入、配置和卸载。清单与投稿约定见[开发指南](../../plugins.md)。
+
+[AC-04 股票行情](changes/AC-04-implement-stocks/change.md) 复用市场和本地实例配置，增加美股、澳股与 A 股报价。
