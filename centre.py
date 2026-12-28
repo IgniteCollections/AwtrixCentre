@@ -21,9 +21,11 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import controls, registry, sounds, stocks, ticker, weather
+from marketplace import entity, controls, registry, sounds, stocks, ticker, weather
 
 NAV = threading.Lock()
+PENDING = {}
+PUSHED = {}
 HOLD_UNTIL = 0
 
 QUOTES = {}
@@ -197,9 +199,11 @@ def validate(card, cfg=None):
         raise ValueError('请检查名称')
     track = card.get('sound',0)
     registry.require(type(track) is int and (track==0 or track in sounds.files(DATA)), '请重新选择音效')
-    registry.require(card.get('soundWhen','manual') in ('manual','always'), '请选择音效触发方式')
+    is_entity = card['plugin']=='ha-entity'
+    modes = ('manual','always','event') if is_entity else ('manual','always')
+    registry.require(card.get('soundWhen','manual') in modes, '请选择音效触发方式')
     actions = ('repeat','next') if card['plugin']=='stocks' else ('repeat',)
-    registry.require(card.get('middle','repeat') in actions, '不支持该按键动作')
+    registry.require(is_entity or card.get('middle','repeat') in actions, '不支持该按键动作')
     registry.require(type(card.get('enabled')) is bool,'配置格式错误')
     if card['plugin']=='stocks':
         options = stocks.palette(card)
@@ -213,6 +217,8 @@ def validate(card, cfg=None):
             raise ValueError('请选择一个实体')
         if card['plugin']=='weather' and not card['entity'].startswith('weather.'):
             raise ValueError('请选择 weather 实体')
+    if is_entity:
+        entity.validate(card)
     tpl = card.get('template',plugin['display']['template'])
     if len(tpl)>64 or not re.fullmatch(r'[^{}]*\{value\}[^{}]*',tpl):
         raise ValueError('模板中需要一个 {value}')
@@ -267,8 +273,16 @@ def render(cfg, card, cache):
     text=' '.join(text.split())[:80]
     if not text or not text.isascii():
         raise ValueError('原屏不支持该字符，请设置英文映射')
+    color=style['color']
+    if card['plugin']=='ha-entity':
+        color=card.get('color',color)
+        name=entity.icon_name(card,state)
+        if name!='none':
+            frames=entity.frames(name,text,color)
+            if frames:
+                extra.update(frames=frames,icon=name)
     now=time.time()
-    return dict(text=text,color=style['color'],source=source,updated=int(now),**extra,
+    return dict(text=text,color=color,source=source,updated=int(now),**extra,
                 until=now+plugin['maxAgeSeconds'],next=now+plugin['refreshSeconds'])
 
 
@@ -304,7 +318,7 @@ def require_display(cfg):
         raise ValueError('屏幕电源已关闭')
 
 
-def send(cfg,card,result,manual=False):
+def send(cfg,card,result,manual=False,pushed=False):
     if not fresh(result,time.time()):
         raise ValueError('等待有效数据')
     require_display(cfg)
@@ -312,9 +326,10 @@ def send(cfg,card,result,manual=False):
         if cfg is not CONFIG:
             raise ValueError('设置已更新，请重试')
         outgoing=result
-        if card.get('sound') and (manual or card.get('soundWhen')=='always'):
+        mode=card.get('soundWhen','manual')
+        if card.get('sound') and (mode=='always' or (manual and mode=='manual') or (pushed and mode=='event')):
             outgoing=dict(result,soundfile=card['sound'])
-        if card['plugin'] in ('stocks','weather'):
+        if card['plugin'] in ('stocks','weather') or result.get('frames'):
             show_bitmap(cfg,outgoing)
             if card['plugin']=='stocks':
                 RESULTS[card['id']]=result
@@ -380,6 +395,22 @@ def activate(cfg,card,replay=False):
                 result=stock_result(cfg,card)
             if not fresh(result,time.time()):
                 raise ValueError(result['error'])
+        elif card['plugin']=='ha-entity' and replay and card.get('middle','repeat')!='repeat':
+            entity.validate(card)
+            action=card['middle']
+            if action in entity.ACTIONS:
+                # Never infer a target from event data or issue a second toggle on timeout.
+                domain=card['entity'].split('.')[0]
+                with LOCK:
+                    if cfg is not CONFIG or STATUS.get('last')!=card['id'] or not 0<=time.time()-STATUS.get('sent',0)<=30:
+                        raise ValueError('请先重新显示要控制的实体')
+                    require_display(cfg)
+                    request(cfg['ha']+'/api/services/'+domain+'/'+action,
+                            {'entity_id':card['entity']},token=token(cfg))
+            result=render(cfg,card,{})
+            with LOCK:
+                if cfg is CONFIG:
+                    RESULTS[card['id']]=result
         elif not fresh(result,time.time()):
             result=render(cfg,card,{})
         send(cfg,card,result,manual=True)
@@ -415,12 +446,99 @@ def listen_buttons():
             time.sleep(8)
 
 
+def event_cards(cfg):
+    return [c for c in cfg.get('cards',[]) if c['enabled'] and c['plugin']=='ha-entity'
+            and c.get('push','off')!='off']
+
+
+def receive_event(cfg,cards,event):
+    data=event['data']
+    for card in cards:
+        named=card['push']=='event'
+        if event.get('event_type')!=(card['trigger'] if named else 'state_changed'):
+            continue
+        source=card['entity']
+        # A custom event with no entity_id is a named, global trigger.
+        if data.get('entity_id',source if named else None)!=source:
+            continue
+        try:
+            state=None
+            if not named:
+                state=data['new_state']
+                path=card.get('path','')
+                if not entity.matches(card,select(data['old_state'],path),select(state,path)):
+                    continue
+            with LOCK:
+                if cfg is not CONFIG:
+                    return
+                key=card['id']
+                now=time.monotonic()
+                if now-PUSHED.get(key,-86401)>=card.get('cooldown',60):
+                    PENDING[key]=(cfg,card,state,now)
+                    WAKE.set()
+        except (ValueError,TypeError,KeyError,IndexError,AttributeError):
+            continue
+
+
+def listen_ha():
+    while True:
+        cfg=CONFIG
+        cards=event_cards(cfg)
+        if not cards or not cfg.get('ha'):
+            STATUS['events']='off'
+            time.sleep(1)
+            continue
+        try:
+            kinds={c['trigger'] if c['push']=='event' else 'state_changed' for c in cards}
+            url=cfg['ha']+'/api/stream?restrict='+','.join(sorted(kinds))
+            req=http.Request(url,headers={'Authorization':'Bearer '+token(cfg),'Accept':'text/event-stream'})
+            STATUS['events']='connecting'
+            with http.build_opener(http.ProxyHandler({}),NoRedirect).open(req,timeout=65) as response:
+                if response.headers.get_content_type()!='text/event-stream':
+                    raise ValueError('事件流不可用')
+                STATUS['events']='live'
+                for event in entity.stream(response,lambda:cfg is CONFIG):
+                    if cfg is not CONFIG:
+                        break
+                    receive_event(cfg,cards,event)
+        except Exception as exc:
+            STATUS['events']='denied' if getattr(exc,'code',0) in (401,403) else 'retry'
+        if cfg is CONFIG:
+            if STATUS['events']=='live':
+                STATUS['events']='retry'
+            time.sleep(5)
+
+
+def deliver_event():
+    global HOLD_UNTIL
+    with LOCK:
+        if not PENDING:
+            return
+        key=next(iter(PENDING))
+        cfg,card,state,queued=PENDING.pop(key)
+        if cfg is not CONFIG or time.monotonic()-queued>60:
+            return
+        PUSHED[key]=time.monotonic()
+    try:
+        result=render(cfg,card,{card['entity']:state} if state else {})
+        with NAV:
+            send(cfg,card,result,pushed=True)
+            HOLD_UNTIL=time.monotonic()+8
+            with LOCK:
+                if cfg is CONFIG:
+                    RESULTS[key]=result
+                    STATUS.update(pushTime=int(time.time()),pushCard=key,pushError='')
+    except Exception:
+        STATUS['pushError']='推送未完成，请检查实体和屏幕状态'
+
+
 def cycle():
     index=0
     deadline=check=0
     while True:
         WAKE.wait(1)
         WAKE.clear()
+        deliver_event()
         cfg=CONFIG
         if not cfg.get('host'):
             continue
@@ -481,6 +599,10 @@ def save(old,new):
         tmp.write_text(json.dumps(new))
         tmp.replace(FILE)
         CONFIG=new
+        PENDING.clear()
+        PUSHED.clear()
+        for field in ('pushError','pushCard','pushTime'):
+            STATUS.pop(field,None)
         for key in list(RESULTS):
             if old.get('ha')!=new['ha'] or old.get('token')!=new.get('token') or not any(
                     c['id']==key and c['enabled'] and c in old['cards'] for c in new['cards']):
@@ -521,7 +643,7 @@ def api(action,data):
                         results[key]=stock_result(cfg,card)
                     if results[key].get('symbol'):
                         results[key]['frames']=list(ticker.frames(results[key]))
-            return dict(buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
+            return dict(icons=entity.PREVIEW,buttons=cfg.get('buttons',False),buttonPort=cfg.get('buttonPort',7001),
                         sounds=sounds.catalog(DATA),quotes={k:QUOTES.get(k,{}) for k in watchlist(cfg)},installed=installed(cfg),host=cfg['host'],ha=cfg['ha'],interval=cfg['interval'],cards=cfg['cards'],
                         results=results,status=dict(STATUS))
     if action=='connect':
@@ -556,6 +678,8 @@ def api(action,data):
         card=next(c for c in cfg['cards'] if c['id']==data['id'])
         activate(cfg,card)
     elif action=='key':
+        if data['key']=='middle' and data.get('target')!=STATUS.get('last'):
+            raise ValueError('轮播已切换，请确认当前卡片')
         navigate(cfg,data['key'])
     elif action=='buttons':
         port=data.get('port',7001)
@@ -640,6 +764,7 @@ if __name__=='__main__':
     CONFIG=json.loads(FILE.read_text()) if FILE.exists() else dict(
         host='',ha=os.getenv('AC_HA_URL',''),interval=22,cards=[])
     server=ThreadingHTTPServer(('0.0.0.0',7082),Handler)
+    threading.Thread(target=listen_ha,daemon=True).start()
     threading.Thread(target=listen_buttons,daemon=True).start()
     threading.Thread(target=refresh_stocks,daemon=True).start()
     threading.Thread(target=cycle,daemon=True).start()

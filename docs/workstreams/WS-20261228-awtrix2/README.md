@@ -19,3 +19,5 @@
 [AC-07 天气图标](changes/AC-07-modify-weather-icons/change.md) 在固定图标旁显示温度，保留原 HA 数据源。
 
 [AC-08 实体按键与音效](changes/AC-08-implement-controls/change.md) 连接 AWTRIX 2 控制器按键，并为每个轮播实例提供手动音效与本地文件库。
+
+[AC-09 HA 实体与事件](changes/AC-09-implement-ha-events/change.md) 提供每张卡片的图标、颜色、推送条件、中键动作和音效配置。

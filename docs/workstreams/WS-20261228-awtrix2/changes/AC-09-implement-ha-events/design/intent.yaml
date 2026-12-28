@@ -1,0 +1,7 @@
+goal: 每个 HA 卡片都能选定显示样式、变化提醒和中键动作
+viewport: [1487,1058]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [插件编辑器, 点阵预览, 按键与提示音]
+priority: [实体选择, 图标, 颜色, 事件推送, 动作作用范围]
+adaptations: 手机每行四个图标，条件输入按需显示
+constraints: 默认只读和静音，不修改 AWTRIX 3
