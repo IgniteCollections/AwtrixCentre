@@ -1,8 +1,8 @@
 {
   "apiVersion": "awtrixcentre/v0.1",
   "id": "ha-entity",
-  "version": "0.1.0",
-  "name": "Home Assistant 实体",
+  "version": "0.2.0",
+  "name": "HomeAssistant助手",
   "source": {
     "provider": "ha.state",
     "binding": "entity"

@@ -6,6 +6,9 @@ from . import ticker, weather
 
 ICONS = {
     'temperature':weather.THERMOMETER,
+    'fan':('...BB....','...BB....','....B.BB.','.BBBWBIB.','.BIBWBBB.','.BB.B....','....BB...','....BB...'),
+    'lock':('...YYY...','..Y...Y..','..Y...Y..','.YYYYYYY.','.YYY.YYY.','.YYY.YYY.','.YYYYYYY.','.........'),
+    'media':('.........','BBBBBBBBB','B..W....B','B..WWW..B','B..W....B','BBBBBBBBB','....B....','..BBBBB..'),
     'humidity':('....B....','...BB....','..BBB....','.BBBBB...','.BWBBBI..','.BWWBBI..','..BBBB...','...II....'),
     'light':('...YYY...','..YMMMY..','.YMMWMMY.','.YMMWMMY.','..YMMMY..','...YYY...','...GGG...','....G....'),
     'door':('.YYYYYY..','.YO...Y..','.YO...Y..','.YO.W.Y..','.YO...Y..','.YO...Y..','.YO...Y..','GYYYYYYG.'),
@@ -88,6 +91,10 @@ def icon_name(card,state):
         return 'power'
     if kind in ('occupancy','presence'):
         return 'motion'
+    if domain in ('climate','water_heater'):
+        return 'temperature'
+    if domain in ('cover','lock','fan','media_player','input_boolean'):
+        return {'cover':'door','lock':'lock','fan':'fan','media_player':'media','input_boolean':'switch'}[domain]
     if domain in ('light','switch'):
         return domain
     if state.get('attributes',{}).get('unit_of_measurement') in ('°C','°F'):

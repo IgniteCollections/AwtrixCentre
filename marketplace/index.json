@@ -27,7 +27,7 @@
     },
     {
       "id": "ha-entity",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": "plugins/ha-entity/plugin.json",
       "status": "builtin"
     },

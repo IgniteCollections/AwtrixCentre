@@ -1,0 +1,5 @@
+journey: AC-UI-12
+profile: desktop-standard
+version: 1
+viewports: [[1487,1058],[390,844]]
+steps: [预览与设备切换, 市场配置, 智能推荐与手改, 保存重载, 连接页, 日志筛选, 手机四页]

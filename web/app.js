@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id)
 const isHA=id=>state.installed[id]?.source.provider==='ha.state'
 let state, chosen, editing, entities=[], initialized=false, serial=0
 async function api(action, data={}) {
+  if(offline&&!['market','status','logs'].includes(action))throw Error('离线预览不能修改配置')
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const res=await response.json()
   if(!response.ok) throw Error(res.error||'请求失败')
@@ -22,13 +23,16 @@ let offline=false
 function chooseModel(isOffline){
   offline=isOffline
   hardwareUI()
-  $('model2').setAttribute('aria-pressed',String(!offline))
-  $('model3').setAttribute('aria-pressed',String(offline))
+  $('offline').hidden=!offline
+  $('matrixLabel').textContent=offline?'AWTRIX 3 · 离线':'32 × 8 LED'
+  $('add').disabled=offline
+  $('connect').inert=offline
+  $('connect').classList.toggle('readonly',offline)
+  for(const btn of document.querySelectorAll('.toggle,.remove,#catalog button,#import,#reload'))btn.disabled=offline
   lastText=''
   selectCard()
 }
-$('model2').onclick=()=>chooseModel(false)
-$('model3').onclick=()=>chooseModel(true)
+$('target').onchange=()=>{chooseModel($('target').value==='3');location.hash='dashboard'}
 
 // Expand the same logical panel to RGB888 for local AWTRIX 3 bitmap preview.
 function previewRGB(v){
@@ -104,6 +108,13 @@ async function refresh(){
   if(next.status.sent!==state?.status.sent)chosen=next.status.last
   const changed=JSON.stringify([state?.installed,state?.cards])!==JSON.stringify([next.installed,next.cards])
   state=next
+  $('summary').textContent=state.cards.filter(c=>c.enabled).length+' / '+state.cards.length+' 项启用 · 每 '+state.interval+' 秒切换'
+  $('health').replaceChildren()
+  const stream={live:'已连接',connecting:'连接中',denied:'权限不足',retry:'重连中'}
+  for(const [key,value] of [['点阵屏幕',state.status.online?'在线':'离线'],['HA 事件',stream[state.status.events]||'未启用'],['已安装插件',Object.keys(state.installed).length+' 个']]){
+    $('health').append(node('dt','',key),node('dd','',value))
+  }
+  renderEvents('recent',state.recent||[])
   hardwareUI()
   if($('editor').open)drawQuotes()
   if(changed) window.dispatchEvent(new Event('registrychange'))
@@ -129,8 +140,8 @@ async function refresh(){
       const missing=keys.filter(k=>quotes[k]?.error)
       pick.append(node('small','',keys.length+(coins?' 个币种 · 24 小时':' 只自选')+(missing.length?' · 暂无报价：'+missing.join('、'):'')))
     }
-    pick.title='编辑插件'
-    pick.onclick=()=>{chosen=c.id;selectCard();edit(c)}
+    pick.title=offline?'预览':'编辑插件'
+    pick.onclick=()=>{chosen=c.id;selectCard();if(!offline)edit(c)}
     const toggle=node('button','toggle','')
     toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',c.name)
     toggle.setAttribute('aria-checked',String(c.enabled))
@@ -138,6 +149,7 @@ async function refresh(){
     const remove=node('button','remove','×')
     remove.setAttribute('aria-label','删除'+c.name)
     remove.onclick=()=>{if(confirm('删除“'+c.name+'”？'))saveCards(state.cards.filter(a=>a!==c)).catch(fail)}
+    remove.disabled=toggle.disabled=offline
     const icon=iconFor(c.plugin)
     row.append(icon,pick,toggle,remove);$('list').append(row)
   }
@@ -236,15 +248,23 @@ async function paths(value='',apply=false){
   resetFields()
   const id=$('entity').value, rev=++serial
   $('path').replaceChildren(new Option('实体状态',''))
-  if(value)$('path').append(new Option(value,value,true,true))
+  if(value)$('path').append(new Option(fieldName(value),value,true,true))
   if(!id||!isHA($('plugin').value)||$('plugin').value==='weather')return
   document.querySelector('#card button.wide').disabled=true
   try{
     const data=await api('fields',{entity:id,suggest:isEntity()})
     const fields=data.paths||data
     if(rev!==serial)return
-    if(isEntity()){styles=data.styles||{};suggestStyle(apply)}
-    for(const p of fields)if(p!==value)$('path').append(new Option(p,p))
+    if(isEntity()){
+      styles=data.styles||{}
+      const preferred={climate:'/current_temperature',water_heater:'/current_temperature'}[id.split('.')[0]]
+      if(apply&&preferred&&fields.includes(preferred)){
+        value=preferred
+        $('path').append(new Option(fieldName(value),value,true,true))
+      }
+      suggestStyle(apply)
+    }
+    for(const p of fields)if(p!==value)$('path').append(new Option(fieldName(p),p))
     $('warning').textContent=''
   }catch(e){if(rev===serial)$('warning').textContent=e.message}
   finally{if(rev===serial)document.querySelector('#card button.wide').disabled=false}
@@ -256,6 +276,7 @@ function edit(card,initial){
   $('plugin').disabled=Boolean(card)
   editing=card
   lastSuggestedName=''
+  styles={}
   $('unit').value=card?.unit||''
   $('effects').open=false
   $('middle').value=card?.middle||'repeat'
@@ -318,7 +339,7 @@ $('plugin').onchange=()=>{
   $('coinDecimals').value=''
   $('template').value=plugin.display.template
   $('decimals').value=plugin.display.decimals??''
-  $('unit').value='';$('aliases').value='';$('entity').value='';choices();paths();loadEntities()
+  styles={};drawIcons('auto');$('unit').value='';$('aliases').value='';$('entity').value='';choices();paths();loadEntities()
 }
 $('close').onclick=()=>$('editor').close()
 $('add').onclick=()=>edit()
@@ -359,6 +380,7 @@ $('card').onsubmit=async e=>{
   }catch(e){$('warning').textContent=e.message}
 }
 async function poll(){
+  if(location.hash==='#logs')loadLogs()
   try{await refresh()}catch(e){fail(e);$('online').className='';$('online').textContent='服务离线';state=undefined}
   setTimeout(poll,5000)
 }
@@ -449,13 +471,13 @@ function drawIcons(selected){
   const grid=$('iconGrid')
   grid.replaceChildren()
   grid.dataset.selected=selected
-  const titles={auto:'自动',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
+  const titles={auto:'自动',fan:'风扇',lock:'门锁',media:'影音',temperature:'温度',humidity:'湿度',light:'灯光',door:'门窗',battery:'电量',power:'用电',motion:'人体',switch:'开关',home:'住宅',bell:'提醒',none:'无图标'}
   for(const [key,title] of Object.entries(titles)){
     const btn=node('button','',title)
     btn.type='button'
     btn.dataset.icon=key
     btn.setAttribute('aria-pressed',String(key===selected))
-    const pixels=state.icons?.[key]
+    const pixels=state.icons?.[key==='auto'?styles[$('path').value]?.icon:key]
     if(pixels){
       const canvas=document.createElement('canvas')
       canvas.width=36;canvas.height=32
@@ -538,7 +560,7 @@ function browse(current){
 }
 function showEntities(rows){
   $('pickEntity').replaceChildren(new Option('选择实体 · '+rows.length+' 项',''),
-    ...rows.map(e=>new Option((e.name||e.id)+' · '+e.id,e.id)))
+    ...rows.map(e=>new Option((e.available===false?'暂不可用 · ':'')+(e.name||e.id)+' · '+e.id,e.id)))
   if(rows.some(e=>e.id===$('entity').value))$('pickEntity').value=$('entity').value
   $('entities').replaceChildren(...rows.map(e=>new Option(e.name,e.id)))
 }
@@ -552,6 +574,7 @@ function resetFields(){
   styles={}
   $('autoStyle').disabled=true
   $('styleNote').textContent=''
+  if(isEntity()&&$('iconGrid').dataset.selected==='auto')drawIcons('auto')
   $('path').replaceChildren(new Option('实体状态',''))
   ++serial
 }
@@ -564,7 +587,16 @@ function clearSelection(){
 $('room').onchange=()=>{clearSelection();browse()}
 $('device').onchange=()=>{
   clearSelection()
-  showEntities(entities.filter(e=>matchesGroup(e,'area','room')&&matchesGroup(e,'device','device')))
+  const rows=entities.filter(e=>matchesGroup(e,'area','room')&&matchesGroup(e,'device','device'))
+    .sort((a,b)=>(a.rank??40)-(b.rank??40))
+  showEntities(rows)
+  const best=rows[0]
+  if($('device').value&&$('device').value!=='-'&&best&&best.available!==false){
+    $('pickEntity').value=best.id
+    drawIcons('auto')
+    $('pickEntity').onchange()
+    $('directoryNote').textContent='已推荐 '+(best.name||best.id)+'，可切换显示信息或修改图标。'
+  }else $('directoryNote').textContent='请选择要显示的信息。'
 }
 $('syncHA').onclick=()=>loadEntities()
 $('pickEntity').onchange=()=>{
@@ -582,15 +614,54 @@ function suggestStyle(apply){
   const {unit,decimals,icon}=suggestion
   const title=$('iconGrid').querySelector('[data-icon="'+icon+'"]').textContent
   $('styleNote').textContent='建议 · '+title+'图标 · '+(unit||'无单位')+' · '+(decimals==null?'原文':decimals+' 位小数')
-  if(!apply)return
+  if(!apply){drawIcons($('iconGrid').dataset.selected);return}
   $('unit').value=unit
   $('decimals').value=decimals??''
   $('template').value='{value}'
-  drawIcons('auto')
+  drawIcons($('iconGrid').dataset.selected||'auto')
   const name=entities.find(e=>e.id===$('entity').value)?.name
   if(name&&(!$('name').value||$('name').value===lastSuggestedName||$('name').value===state.installed['ha-entity'].name)){
     lastSuggestedName=$('name').value=name.slice(0,40)
   }
 }
-$('autoStyle').onclick=()=>suggestStyle(true)
+$('autoStyle').onclick=()=>{drawIcons('auto');suggestStyle(true)}
 $('path').onchange=()=>{if(isEntity())suggestStyle(true)}
+
+function fieldName(path){
+  const names={'/current_temperature':'当前温度','/temperature':'温度','/brightness':'亮度','/humidity':'湿度',
+    '/battery_level':'电量','/percentage':'百分比','/current_humidity':'当前湿度','/volume_level':'音量',
+    '/media_title':'播放标题','/wind_speed':'风速','/pressure':'气压','/current_position':'当前位置'}
+  return names[path]?names[path]+' · '+path:path
+}
+let logRows=[],readingLogs=false
+function renderEvents(id,rows){
+  const box=$(id)
+  box.replaceChildren()
+  if(!rows.length)box.append(node('small','empty',id==='recent'?'暂无活动':'暂无匹配记录'))
+  for(const row of rows){
+    const item=node('div','event','')
+    const time=new Date(row.time*1000)
+    const stamp=node('time','',time.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))
+    item.append(stamp,node('span','module',row.group),node('span','message',row.message),
+      node('span',row.error?'bad':'good',row.error?'异常':'正常'))
+    box.append(item)
+  }
+}
+function filterLogs(){
+  const q=$('logSearch').value.trim().toLowerCase(), level=$('level').value
+  renderEvents('history',logRows.filter(r=>(level==='all'||r.error===(level==='error'))&&
+    (r.group+' '+r.message).toLowerCase().includes(q)))
+}
+async function loadLogs(){
+  if(readingLogs)return
+  readingLogs=true
+  try{
+    const data=await api('logs')
+    logRows=data.rows
+    $('retention').textContent=(data.persistent?'本地记录':'仅内存')+' · 最近 200 条'
+    filterLogs()
+  }catch(e){$('retention').textContent=e.message}
+  finally{readingLogs=false}
+}
+$('logSearch').oninput=$('level').onchange=filterLogs
+$('getLogs').onclick=loadLogs

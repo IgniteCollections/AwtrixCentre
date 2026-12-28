@@ -65,13 +65,16 @@ function drawMarket(){
     const row=node('div','entry','')
     const details=node('div','details','')
     const linked=state.cards.filter(c=>c.plugin===p.id)
-    const info=[sourceLabel(p),'v'+p.version,p.refreshSeconds+' 秒']
+    const info=['v'+p.version,p.refreshSeconds+' 秒刷新']
+    const intro={'ha-entity':'按房间选择设备，自动匹配图标与读数。',weather:'用像素天气图标和温度展示当前天气。',stocks:'跟踪美股、澳股和 A 股的价格与涨跌幅。','btc-usd':'轮播自选币种的美元价格与 24 小时涨跌幅。'}
     if(!Object.hasOwn(marketData.available,p.id))info.push('本地导入')
     if(linked.length)info.push(linked.length+' 项轮播')
     details.append(node('h2','',p.name),node('small','',info.join(' · ')))
+    const description=node('p','description',intro[p.id]||sourceLabel(p)+' · '+p.display.template)
     const actions=node('div','actions','')
     const action=(label,cls,fn)=>{
       const b=node('button',cls,label)
+      b.disabled=offline
       b.onclick=()=>task(fn)
       actions.append(b)
     }
@@ -82,7 +85,7 @@ function drawMarket(){
     }else{
       action('安装','dark',()=>install(p))
     }
-    row.append(iconFor(p.id),details,actions)
+    row.append(iconFor(p.id),details,description,actions)
     $('catalog').append(row)
   }
   if(!$('catalog').childElementCount)$('catalog').append(node('div','entry','没有匹配的插件'))
@@ -92,11 +95,16 @@ async function loadMarket(){
   drawMarket()
 }
 function route(){
-  const open=location.hash==='#market'
-  $('market').hidden=!open
-  $('dashboard').hidden=open
-  document.title='AwtrixCentre · '+(open?'插件市场':'屏幕轮播')
-  if(open)task(loadMarket)
+  const key=location.hash.slice(1)
+  const page=['market','logs','settings'].includes(key)?key:'dashboard'
+  for(const item of document.querySelectorAll('main'))item.hidden=item.id!==page
+  for(const link of document.querySelectorAll('nav a')){
+    if(link.hash==='#'+page)link.setAttribute('aria-current','page')
+    else link.removeAttribute('aria-current')
+  }
+  document.title='AwtrixCentre · '+$(page).querySelector('h1').textContent
+  if(page==='market')task(loadMarket)
+  if(page==='logs')loadLogs()
   window.scrollTo(0,0)
 }
 window.addEventListener('hashchange',route)
