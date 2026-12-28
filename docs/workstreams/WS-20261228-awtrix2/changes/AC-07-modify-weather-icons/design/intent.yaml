@@ -1,0 +1,7 @@
+goal: 不读天气单词也能识别当前天气和温度
+viewport: [32,8]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [轮播页, 点阵预览, 绘图通知]
+priority: [天气图标, 小数点, 温度单位]
+adaptations: 负两位数温度只显示度数符号
+constraints: 不滚动，不连接 AWTRIX 3

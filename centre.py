@@ -21,7 +21,7 @@ STATUS = {'online': False, 'last': '', 'error': ''}
 CONFIG = {}
 # Python isolated mode excludes the application root from the import path.
 sys.path.insert(0, str(ROOT))
-from marketplace import registry, stocks, ticker
+from marketplace import registry, stocks, ticker, weather
 
 QUOTES = {}
 
@@ -250,22 +250,25 @@ def render(cfg, card, cache):
     value=format_value(value,card.get('decimals',style.get('decimals')))
     value=card.get('aliases',{}).get(value,value)
     text=card.get('template',style['template']).replace('{value}',value)
+    extra = {}
     if card['plugin']=='weather':
-        text=select(state,'').upper().replace('-',' ')+' '+text
+        condition=select(state,'').lower()
+        extra['frames']=[weather.frame(condition,value)]
+        text=condition.upper().replace('-',' ')+' '+text if condition.isascii() else text
     text=' '.join(text.split())[:80]
     if not text or not text.isascii():
         raise ValueError('原屏不支持该字符，请设置英文映射')
     now=time.time()
-    return dict(text=text,color=style['color'],source=source,updated=int(now),
+    return dict(text=text,color=style['color'],source=source,updated=int(now),**extra,
                 until=now+plugin['maxAgeSeconds'],next=now+plugin['refreshSeconds'])
 
 
-def show_stock(cfg, result):
+def show_bitmap(cfg, result):
     # Host 2045 dispatches the legacy /draw handler with the wrong arity.
     # The notification path accepts a serialized drawing and schedules its exit.
     raw=host(cfg,'notify',ticker.notification(result))
     if b'error' in raw.lower() or b'false' in raw.lower():
-        raise ValueError('Host 拒绝股票卡片')
+        raise ValueError('Host 拒绝点阵卡片')
 
 
 def notify(cfg,result):
@@ -290,9 +293,10 @@ def send(cfg,card,result):
     with LOCK:
         if cfg is not CONFIG:
             return
-        if card['plugin']=='stocks':
-            show_stock(cfg,result)
-            RESULTS[card['id']]=result
+        if card['plugin'] in ('stocks','weather'):
+            show_bitmap(cfg,result)
+            if card['plugin']=='stocks':
+                RESULTS[card['id']]=result
         else:
             notify(cfg,result)
         STATUS.update(online=True,last=card['id'],error='',sent=int(time.time()))
