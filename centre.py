@@ -193,7 +193,12 @@ def validate(card, cfg=None):
     if not re.fullmatch('[a-z0-9-]{1,40}',card['id']) or not 1 <= len(card['name'].strip()) <= 40:
         raise ValueError('请检查名称')
     if card['plugin']=='stocks':
-        return dict(card,symbols=stocks.symbols(card.get('symbols')))
+        options = stocks.palette(card)
+        if options['palette']=='custom':
+            pair = [ticker.rgb565(options[k]) for k in ('upColor','downColor')]
+            if 0 in pair or pair[0]==pair[1]:
+                raise ValueError('请选两种不同且在点阵上可见的颜色')
+        return dict(card,symbols=stocks.symbols(card.get('symbols')),**options)
     if plugin['source']['provider']=='ha.state':
         if not re.fullmatch(r'[a-z0-9_]+\.[a-z0-9_]+',card['entity']):
             raise ValueError('请选择一个实体')
@@ -304,7 +309,7 @@ def stock_result(cfg, card):
             item = QUOTES.get(key,{})
             if fresh(item,time.time()):
                 text = plugin['display']['template'].replace('{value}',pointer(item,plugin['source']['pointer']))
-                return dict(item,text=text,color=plugin['display']['color'])
+                return dict(item,text=text,color=plugin['display']['color'],**stocks.palette(card))
     return {'error':'等待可用报价，请查看自选股详情'}
 
 
@@ -334,7 +339,7 @@ def refresh_stocks():
         now = time.time()
         with LOCK:
             if key in watchlist(CONFIG):
-                QUOTES[key] = dict(item,updated=int(now),until=now+plugin['maxAgeSeconds'],
+                QUOTES[key] = dict(item,updated=int(now),until=min(now+plugin['maxAgeSeconds'],item.get('asOf',now)+7*86400),
                                    next=now+plugin['refreshSeconds'])
 
 
@@ -436,8 +441,8 @@ def api(action,data):
                     key=card['id']
                     last=results.get(key,{}).get('symbol')
                     latest=QUOTES.get(last,{})
-                    if fresh(latest,time.time()):
-                        results[key]=dict(latest,color=installed(cfg)['stocks']['display']['color'])
+                    if last in card['symbols'] and fresh(latest,time.time()):
+                        results[key]=dict(latest,color=installed(cfg)['stocks']['display']['color'],**stocks.palette(card))
                     else:
                         results[key]=stock_result(cfg,card)
                     if results[key].get('symbol'):

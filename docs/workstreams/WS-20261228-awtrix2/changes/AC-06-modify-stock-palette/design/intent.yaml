@@ -1,0 +1,7 @@
+goal: 同一套轮播配置中比较机型，清楚识别报价时间与涨跌方向
+viewport: [1487, 1058]
+reference: ../../AC-04-implement-stocks/design/reference.png
+reuse: [轮播页, 点阵预览, 股票编辑器]
+priority: [机型预览, 涨跌配色, 报价来源与时间]
+adaptations: 移动端报价元数据允许换行
+constraints: 离线机型不能发送，正负符号独立于颜色

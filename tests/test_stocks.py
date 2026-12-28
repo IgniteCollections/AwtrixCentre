@@ -89,7 +89,8 @@ class FixedTicker(unittest.TestCase):
                     self.assertEqual(a[y*32+split+1:y*32+32], b[y*32+split:y*32+31])
             self.assertEqual(sum(ms>=800 for _,ms in frames),4)
             self.assertIn(ticker.WHITE,frames[0][0])
-            self.assertIn(ticker.RED if change.startswith('-') else ticker.GREEN
+            self.assertIn(ticker.GREEN if change.startswith('-') and symbol.endswith('.SZ') else ticker.RED
+                          if change.startswith('-') else ticker.GREEN
                           if change.startswith('+') else ticker.WHITE,frames[-1][0])
             draw=ticker.commands(quote)['draw']
             self.assertEqual(draw[-1],{'type':'exit'})
@@ -104,3 +105,48 @@ class FixedTicker(unittest.TestCase):
             self.assertEqual(h.call_args.args[1],'notify')
             self.assertTrue(h.call_args.args[2]['drawing'])
             self.assertIsInstance(h.call_args.args[2]['data'],str)
+
+
+class Palette(unittest.TestCase):
+    def test_market_and_override(self):
+        from marketplace import ticker as t
+        for symbol in ('AAPL','BHP.AX','600519.SH','000001.SZ','920001.BJ'):
+            for mode in ('market','red-up','green-up'):
+                red = mode=='red-up' or (mode=='market' and s.currency(symbol)=='CNY')
+                for delta,ink in [('+1.00%',t.RED if red else t.GREEN),
+                                  ('-1.00%',t.GREEN if red else t.RED),('0.00%',t.WHITE)]:
+                    item=dict(symbol=symbol,price='100.00',change=delta,palette=mode)
+                    self.assertIn(ink,list(t.frames(item))[-1][0])
+
+    def test_validate(self):
+        cfg={'installed':{'stocks':c.CATALOG['stocks']}}
+        card=dict(id='q',name='demo',plugin='stocks',symbols=['AAPL'],enabled=True)
+        self.assertEqual(c.validate(card,cfg)['palette'],'market')
+        for bad in [{'palette':'unknown'},{'palette':'custom'},
+                    dict(palette='custom',upColor='#123456',downColor='#123457'),
+                    dict(palette='custom',upColor='#000000',downColor='#abcdef'),
+                    dict(palette='custom',upColor='red',downColor='#abcdef')]:
+            with self.assertRaises(ValueError):
+                c.validate(dict(card,**bad),cfg)
+
+    def test_custom_status_and_send(self):
+        from marketplace import ticker as t
+        cfg=dict(installed={'stocks':c.CATALOG['stocks']},host='',ha='',interval=22)
+        card=c.validate(dict(id='q',name='demo',plugin='stocks',symbols=['AAPL'],enabled=True,
+                             palette='custom',upColor='#00ffff',downColor='#ffaa11'),cfg)
+        cfg['cards']=[card]
+        quote=dict(s.quote('AAPL',101,100,1000),until=float('inf'))
+        with patch.object(c,'CONFIG',cfg),patch.object(c,'QUOTES',{'AAPL':quote}),patch.object(c,'RESULTS',{}):
+            result=c.stock_result(cfg,card)
+            self.assertEqual(t.change_ink(result),0x07ff)
+            self.assertEqual(t.change_ink(dict(result,change='-1.00%')),t.rgb565('#ffaa11'))
+            self.assertEqual(c.api('status',{})['results']['q']['frames'],list(t.frames(result)))
+            self.assertNotIn('palette',quote)
+
+    def test_source_time(self):
+        now=1000000
+        for age in (0,4*86400,-300):
+            self.assertTrue(s.check_time({'asOf':now-age},now))
+        for age in (7*86400,-301):
+            with self.assertRaises(ValueError):
+                s.check_time({'asOf':now-age},now)
